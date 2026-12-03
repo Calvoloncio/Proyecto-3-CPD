@@ -1,0 +1,325 @@
+// Tipos y llamadas a la API FastAPI (proyecto_3_cpd/api/main.py)
+
+export const DIMENSIONES = [
+  'energia',
+  'conectividad',
+  'clima',
+  'agua',
+  'riesgos',
+  'talento',
+  'logistica',
+  'coste',
+] as const
+export type Dimension = (typeof DIMENSIONES)[number]
+
+export const NOMBRE_DIMENSION: Record<Dimension, string> = {
+  energia: 'Energía',
+  conectividad: 'Conectividad',
+  clima: 'Clima',
+  agua: 'Agua',
+  riesgos: 'Riesgos',
+  talento: 'Talento',
+  logistica: 'Logística',
+  coste: 'Coste',
+}
+
+export interface Perfil {
+  clave: string
+  nombre: string
+  descripcion: string
+  potencia_ti_mw: number
+  rango_mw: [number, number]
+  densidad_kw_rack: number
+  m2_parcela_por_mw: number
+  tier: number
+  refrigeracion: string
+  pct_renovable_objetivo: number
+  capex_meur_por_mw: number
+  personal_por_mw: number
+  personal_minimo: number
+  ingreso_eur_kw_mes: number
+  ocupacion: number
+  vida_util_anios: number
+  repercusion_energia: number
+  pesos: Record<Dimension, number>
+  n_racks: number
+  superficie_parcela_m2: number
+  personal: number
+}
+
+export interface Refrigeracion {
+  clave: string
+  pue_min: number
+  pue_max: number
+  wue_l_kwh: number
+}
+
+export interface TiposCPD {
+  tipos: Perfil[]
+  refrigeraciones: Refrigeracion[]
+  dimensiones: Dimension[]
+}
+
+export type Cambios = Partial<{
+  potencia_ti_mw: number
+  densidad_kw_rack: number
+  tier: number
+  refrigeracion: string
+  pct_renovable_objetivo: number
+  capex_meur_por_mw: number
+  ingreso_eur_kw_mes: number
+  ocupacion: number
+  vida_util_anios: number
+  pesos: Record<string, number>
+}>
+
+export interface Filtros {
+  ccaa: string[]
+  provincias: string[]
+  exigir_capacidad_red: boolean
+  presupuesto_max_eur?: number | null
+  retorno_max_anios?: number | null
+  gasto_mensual_max_eur?: number | null
+  min_cualificados_60km?: number | null
+  alquiler_max_eur?: number | null
+  estres_hidrico_max?: number | null
+  ftth_min_pct?: number | null
+  poblacion_min?: number | null
+}
+
+export interface Escenario {
+  factor_precio_luz: number
+  incremento_temp_c: number
+}
+
+export type FilaRanking = {
+  ranking: number
+  mun_code: string
+  mun_name: string
+  prov_name: string
+  ccaa_name: string
+  lat: number
+  lon: number
+  puntuacion: number
+  pue: number
+  potencia_red_mw: number
+  capex_eur: number
+  opex_mensual_eur: number
+  retorno_anios: number | null
+  van_eur: number
+  cobertura_red: number
+  n_filtros: number
+  n_cumplidos: number
+  cumple_todo: boolean
+  filtros: Record<string, boolean>
+} & Record<Dimension, number>
+
+export interface Evaluacion {
+  perfil: Perfil
+  resumen: {
+    evaluados: number
+    cumplen_todo: number
+    modo: 'cumplen' | 'mas_cercanos'
+    filtros_activos: string[]
+    puntuacion_media: number
+    puntuacion_max: number
+  }
+  ranking: FilaRanking[]
+  mapa: { mun_code: string[]; puntuacion: number[]; cumple: number[] }
+}
+
+export interface Rasgo {
+  variable: string
+  dimension: Dimension
+  valor: number | null
+  percentil: number
+  texto: string
+}
+
+export interface Ficha {
+  municipio: Record<string, string | number | null>
+  puntuacion: number
+  dimensiones: Record<Dimension, number>
+  fortalezas: Rasgo[]
+  debilidades: Rasgo[]
+  costes: Record<string, unknown> & {
+    pue: number
+    energia_mwh: number
+    potencia_red_mw: number
+    agua_m3: number
+    co2_t: number
+    precio_kwh: number
+    capex_eur: number
+    opex_anual_eur: number
+    opex_desglose: Record<string, number>
+    ingresos_anual_eur: number
+    flujo_anual_eur: number
+    retorno_anios: number | null
+    van_eur: number
+    tir: number | null
+    flujos: { anio: number; flujo: number; acumulado: number }[]
+  }
+  impacto: Record<string, number | null>
+  perfil: Perfil
+}
+
+export interface PuntoCapa {
+  lat: number
+  lon: number
+  [k: string]: string | number | null
+}
+export interface Capa {
+  nombre: string
+  titulo: string
+  n: number
+  puntos: PuntoCapa[]
+}
+
+export interface Movilidad {
+  zona: string
+  destino: { lat: number; lon: number }
+  origenes: { zona: string; nombre: string; lat: number; lon: number; personas: number; pct: number }[]
+}
+
+export interface SerieConIntervalo {
+  fecha: string[]
+  valor: number[]
+  inferior: number[]
+  superior: number[]
+}
+
+export interface PrevisionDemanda {
+  ccaa: string
+  modelo: string
+  historico: { fecha: string[]; valor: number[] }
+  prevision: SerieConIntervalo
+  backtest: {
+    meses: number
+    fecha: string[]
+    real: number[]
+    prediccion: number[]
+    mape_modelo: number
+    mape_ingenuo: number
+    mae_modelo: number
+    mae_ingenuo: number
+  }
+  resumen: {
+    ultimo_anio: number
+    demanda_ultimo_anio_gwh: number
+    demanda_final_gwh: number
+    anio_final: number
+    crecimiento_anual_pct: number
+    aic: number
+  }
+}
+
+export interface PrevisionPrecio {
+  modelo: string
+  historico: { fecha: string[]; valor: number[] }
+  prevision: SerieConIntervalo
+  backtest: {
+    pliegues: { anio: number; fecha: string[]; real: number[]; prediccion: number[]; mae_modelo: number; mae_ingenuo: number }[]
+    mae_modelo: number
+    mae_ingenuo: number
+  }
+  resumen: { precio_medio_ultimo_anio: number; precio_medio_proximo_anio: number; aic: number }
+}
+
+async function pedir<T>(url: string, cuerpo?: unknown): Promise<T> {
+  const r = await fetch(url, {
+    method: cuerpo === undefined ? 'GET' : 'POST',
+    headers: cuerpo === undefined ? undefined : { 'Content-Type': 'application/json' },
+    body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo),
+  })
+  if (!r.ok) {
+    let detalle = r.statusText
+    try {
+      detalle = (await r.json()).detail ?? detalle
+    } catch {
+      /* respuesta sin JSON */
+    }
+    throw new Error(typeof detalle === 'string' ? detalle : JSON.stringify(detalle))
+  }
+  return r.json() as Promise<T>
+}
+
+export interface Peticion {
+  tipo: string
+  cambios: Cambios
+  escenario: Escenario
+}
+
+export const api = {
+  tipos: () => pedir<TiposCPD>('/api/tipos-cpd'),
+  territorios: () =>
+    pedir<{
+      ccaa: { ccaa_code: string; ccaa_name: string }[]
+      provincias: { prov_code: string; prov_name: string; ccaa_code: string }[]
+    }>('/api/territorios'),
+  variables: () =>
+    pedir<{
+      variables: {
+        columna: string
+        dimension: Dimension
+        etiqueta: string
+        mas_es_mejor: boolean
+        descripcion: string
+      }[]
+    }>('/api/variables'),
+  evaluar: (p: Peticion & { filtros: Filtros; limite: number }) =>
+    pedir<Evaluacion>('/api/evaluar', p),
+  ficha: (p: Peticion & { mun_code: string }) => pedir<Ficha>('/api/ficha', p),
+  comparar: (ps: (Peticion & { mun_code: string })[]) =>
+    pedir<{ fichas: Ficha[] }>('/api/comparar', ps),
+  buscar: (q: string) =>
+    pedir<{
+      resultados: {
+        mun_code: string
+        mun_name: string
+        prov_name: string
+        lat: number
+        lon: number
+        poblacion: number
+      }[]
+    }>(`/api/buscar?q=${encodeURIComponent(q)}`),
+  geo: () => pedir<GeoJSON.FeatureCollection>('/api/geo/municipios'),
+  ciudades: () =>
+    pedir<{ ciudades: { mun_code: string; mun_name: string; lat: number; lon: number; poblacion: number }[] }>('/api/ciudades'),
+  capa: (nombre: string) => pedir<Capa>(`/api/capas/${nombre}`),
+  movilidad: (code: string) => pedir<Movilidad>(`/api/movilidad/${code}`),
+  precio: () =>
+    pedir<{ fecha: string[]; medio: number[]; min: number[]; max: number[] }>(
+      '/api/series/precio',
+    ),
+  demanda: (ccaa?: string) =>
+    pedir<{ ccaa: string; comunidades: string[]; fecha: string[]; demanda_mwh: number[] }>(
+      `/api/series/demanda${ccaa ? `?ccaa=${encodeURIComponent(ccaa)}` : ''}`,
+    ),
+  previsionDemanda: (ccaa: string) =>
+    pedir<PrevisionDemanda>(`/api/previsiones/demanda?ccaa=${encodeURIComponent(ccaa)}`),
+  previsionPrecio: () => pedir<PrevisionPrecio>('/api/previsiones/precio'),
+  catalogo: () =>
+    pedir<{
+      oro: Record<string, { archivo?: string; descripcion?: string; filas?: number; columnas?: Record<string, string> }>
+      plata: { carpeta: string; tabla: string; filas: number; columnas: number; mb: number }[]
+      calidad_municipios: { filas: number; columnas: number; pct_nulos: Record<string, number> }
+    }>('/api/datos/catalogo'),
+}
+
+// --- Formato -------------------------------------------------------------------
+
+const nf = (d: number) => new Intl.NumberFormat('es-ES', { maximumFractionDigits: d })
+
+export const fmt = {
+  n: (v: number | null | undefined, d = 0) => (v == null ? '—' : nf(d).format(v)),
+  pct: (v: number | null | undefined, d = 0) => (v == null ? '—' : `${nf(d).format(v)} %`),
+  eur: (v: number | null | undefined) => {
+    if (v == null) return '—'
+    const a = Math.abs(v)
+    if (a >= 1e9) return `${nf(2).format(v / 1e9)} mil M€`
+    if (a >= 1e6) return `${nf(1).format(v / 1e6)} M€`
+    if (a >= 1e3) return `${nf(0).format(v / 1e3)} k€`
+    return `${nf(0).format(v)} €`
+  },
+  anios: (v: number | null | undefined) => (v == null ? 'nunca' : `${nf(1).format(v)} años`),
+}
