@@ -283,6 +283,8 @@ export const api = {
       }[]
     }>(`/api/buscar?q=${encodeURIComponent(q)}`),
   geo: () => pedir<GeoJSON.FeatureCollection>('/api/geo/municipios'),
+  geoMunicipiosProvincia: (prov: string) => pedir<GeoJSON.FeatureCollection>(`/api/geo/municipios/${prov}`),
+  geoProvincias: () => pedir<GeoJSON.FeatureCollection>('/api/geo/provincias'),
   ciudades: () =>
     pedir<{ ciudades: { mun_code: string; mun_name: string; lat: number; lon: number; poblacion: number }[] }>('/api/ciudades'),
   capa: (nombre: string) => pedir<Capa>(`/api/capas/${nombre}`),

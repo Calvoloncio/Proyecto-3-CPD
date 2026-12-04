@@ -253,6 +253,27 @@ def geo_municipios() -> Response:
     )
 
 
+@app.get("/api/geo/municipios/{prov_code}")
+def geo_municipios_provincia(prov_code: str) -> Response:
+    contenido = capas.geojson_municipios_provincia(prov_code)
+    if contenido is None:
+        raise HTTPException(404, f"Provincia desconocida: {prov_code}")
+    return Response(
+        contenido,
+        media_type="application/geo+json",
+        headers={"Cache-Control": "public, max-age=86400"},
+    )
+
+
+@app.get("/api/geo/provincias")
+def geo_provincias() -> Response:
+    return Response(
+        capas.geojson_provincias(),
+        media_type="application/geo+json",
+        headers={"Cache-Control": "public, max-age=86400"},
+    )
+
+
 @app.get("/api/ciudades")
 def ciudades(poblacion_min: int = 20_000) -> Json:
     """Municipios grandes para rotular el mapa (nombre, posición y población)."""
@@ -380,6 +401,9 @@ if DIST.exists():
 
     @app.get("/{ruta:path}", include_in_schema=False)
     def web(ruta: str) -> FileResponse:
+        if ruta.startswith("api/"):
+            # Una ruta de API inexistente es un 404, no la página de React
+            raise HTTPException(404, f"No existe /{ruta}")
         fichero = DIST / ruta
         if ruta and fichero.is_file():
             return FileResponse(fichero)

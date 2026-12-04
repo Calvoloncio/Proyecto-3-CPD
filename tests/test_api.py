@@ -113,3 +113,24 @@ def test_previsiones() -> None:
 def test_ciudades_para_rotular() -> None:
     c = cliente.get("/api/ciudades").json()["ciudades"]
     assert c[0]["mun_name"] == "Madrid" and all(x["poblacion"] >= 20_000 for x in c)
+
+
+def test_provincias_geo() -> None:
+    r = cliente.get("/api/geo/provincias")
+    assert r.status_code == 200
+    f = r.json()["features"]
+    assert len(f) == 52
+    assert all(x["properties"]["prov_name"] for x in f)
+
+
+def test_municipios_por_provincia() -> None:
+    r = cliente.get("/api/geo/municipios/28")
+    assert r.status_code == 200
+    codigos = [f["properties"]["mun_code"] for f in r.json()["features"]]
+    assert len(codigos) == 179  # municipios de la Comunidad de Madrid
+    assert all(c.startswith("28") for c in codigos)
+    assert cliente.get("/api/geo/municipios/99").status_code == 404
+
+
+def test_ruta_api_inexistente_es_404() -> None:
+    assert cliente.get("/api/no-existe").status_code == 404

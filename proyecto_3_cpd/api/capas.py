@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import warnings
 from functools import lru_cache
 from typing import Any
 
@@ -117,6 +118,86 @@ def geojson_municipios() -> bytes:
     g = g[["mun_code", "mun_name", "geometry"]]
     texto = g.to_json(drop_id=True)
     # Quita espacios para que pese menos
+    contenido = json.dumps(json.loads(texto), separators=(",", ":")).encode()
+    CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    destino.write_bytes(contenido)
+    return contenido
+
+
+@lru_cache(maxsize=1)
+def _municipios_por_provincia() -> dict[str, bytes]:
+    """Parte el GeoJSON de municipios en uno por provincia (código INE de 2 cifras).
+
+    El mapa solo pide las provincias que tiene en pantalla: ~50 KB cada una en
+    lugar de los ~2 MB de toda España.
+    """
+    todo = json.loads(geojson_municipios())
+    grupos: dict[str, list[Any]] = {}
+    for f in todo["features"]:
+        grupos.setdefault(f["properties"]["mun_code"][:2], []).append(f)
+    return {
+        prov: json.dumps(
+            {"type": "FeatureCollection", "features": fs}, separators=(",", ":")
+        ).encode()
+        for prov, fs in grupos.items()
+    }
+
+
+def geojson_municipios_provincia(prov_code: str) -> bytes | None:
+    """Municipios de una provincia, o None si el código no existe."""
+    return _municipios_por_provincia().get(prov_code)
+
+
+def _sin_agujeros_pequenos(geom: Any, area_min: float = 0.002) -> Any:
+    """Quita los huecos diminutos (restos de la unión); respeta enclaves reales."""
+    from shapely.geometry import MultiPolygon, Polygon
+
+    def limpia(pol: Polygon) -> Polygon:
+        huecos = [r for r in pol.interiors if Polygon(r).area >= area_min]
+        return Polygon(pol.exterior, huecos)
+
+    if isinstance(geom, Polygon):
+        return limpia(geom)
+    if isinstance(geom, MultiPolygon):
+        return MultiPolygon([limpia(g) for g in geom.geoms])
+    return geom
+
+
+def geojson_provincias() -> bytes:
+    """Las 52 provincias, uniendo los polígonos de sus municipios (se cachea).
+
+    Es la vista ligera del mapa a escala nacional: ~50 polígonos en lugar de
+    8.131, así el navegador va fluido; los municipios se cargan al acercarse.
+    """
+    destino = CACHE_DIR / "provincias.geojson"
+    if destino.exists():
+        return destino.read_bytes()
+
+    import geopandas as gpd
+    import shapely
+
+    g = gpd.read_parquet(datos.GOLD_DIR / "municipios_geo.parquet")
+    g["prov_code"] = g["mun_code"].str[:2]
+    nombres = (
+        datos.municipios()[["prov_code", "prov_name"]]
+        .drop_duplicates("prov_code")
+        .set_index("prov_code")["prov_name"]
+    )
+    # Los bordes de municipios vecinos no coinciden al milímetro: al unirlos
+    # quedarían rendijas. Se ajustan a una rejilla y se cierran con un buffer +/-.
+    g["geometry"] = shapely.set_precision(g.geometry.make_valid(), 0.0005)
+    p = g.dissolve(by="prov_code").reset_index()
+    with warnings.catch_warnings():
+        # Buffer en grados: aquí solo sirve para cerrar rendijas, no para medir
+        warnings.simplefilter("ignore", UserWarning)
+        cerrado = p.geometry.buffer(0.003, quad_segs=2)
+        p["geometry"] = cerrado.buffer(-0.003, quad_segs=2)
+    p["geometry"] = p.geometry.apply(_sin_agujeros_pequenos)
+    p["prov_name"] = p["prov_code"].map(nombres)
+    p["geometry"] = shapely.set_precision(
+        p.geometry.simplify(0.008, preserve_topology=True), 0.001
+    )
+    texto = p[["prov_code", "prov_name", "geometry"]].to_json(drop_id=True)
     contenido = json.dumps(json.loads(texto), separators=(",", ":")).encode()
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
     destino.write_bytes(contenido)
