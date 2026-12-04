@@ -7,7 +7,7 @@
 :root {
   --fondo: #070a12;
   --fondo-2: #0b1020;
-  --panel: rgba(11, 16, 30, 0.82);
+  --panel: rgba(11, 16, 30, 0.94);
   --panel-solido: #0d1324;
   --borde: rgba(148, 163, 184, 0.14);
   --borde-fuerte: rgba(148, 163, 184, 0.28);
@@ -90,11 +90,12 @@ code { font-family: 'JetBrains Mono', 'Cascadia Code', Consolas, monospace; font
   padding: 10px 18px; border-radius: 999px; background: var(--panel); box-shadow: var(--sombra);
   font-size: 13px; color: var(--texto-2);
 }
+.mapa-cargando-esquina { top: 22px; transform: translateX(-50%); }
 .mapa-vistas { position: absolute; right: 410px; bottom: 28px; display: flex; gap: 6px; }
 .mapa-vistas button, .leyenda-capas button, .fila-botones button, .pestanas button {
   border: 1px solid var(--borde);
   background: var(--panel);
-  backdrop-filter: blur(12px);
+
   border-radius: 9px;
   padding: 6px 12px;
   font-size: 12.5px;
@@ -131,7 +132,7 @@ code { font-family: 'JetBrains Mono', 'Cascadia Code', Consolas, monospace; font
   top: 14px;
   bottom: 14px;
   background: var(--panel);
-  backdrop-filter: blur(18px) saturate(140%);
+
   border-radius: var(--radio);
   box-shadow: var(--sombra);
   display: flex;
@@ -307,7 +308,7 @@ select:focus, .campo input:focus, .buscador input:focus { border-color: var(--ac
 /* Leyenda del mapa */
 .leyenda {
   position: absolute; left: 360px; bottom: 28px; width: 330px; z-index: 4;
-  background: var(--panel); backdrop-filter: blur(18px); border-radius: var(--radio); box-shadow: var(--sombra);
+  background: var(--panel); border-radius: var(--radio); box-shadow: var(--sombra);
   padding: 14px; animation: entra-panel 0.6s 0.2s var(--curva) both; transition: left 0.45s var(--curva);
 }
 .panel-izq.plegado ~ .leyenda { left: 14px; }

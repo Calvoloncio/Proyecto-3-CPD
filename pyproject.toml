@@ -53,7 +53,7 @@ files = ["proyecto_3_cpd", "tests"]
 plugins = ["pydantic.mypy"]
 
 [[tool.mypy.overrides]]
-module = ["pyarrow", "pyarrow.*", "geopandas", "shapely", "statsmodels.*"]
+module = ["pyarrow", "pyarrow.*", "geopandas", "shapely", "shapely.*", "statsmodels.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
