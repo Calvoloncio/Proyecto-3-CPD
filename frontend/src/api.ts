@@ -247,6 +247,42 @@ export interface EscenariosPrecio {
   }
 }
 
+// Resultados guardados de los modelos del plan (GET /api/modelos)
+export interface ResultadoA1 {
+  modelos: Record<string, string>
+  test: { anio: number; mape_medio_ganadores: number; mape_medio_ingenuo: number; mejora_vs_ingenuo_pct: number }
+  mape_seleccion_medio_por_modelo: Record<string, number>
+  veces_ganador: Record<string, number>
+  por_ccaa: Record<
+    string,
+    {
+      modelo: string
+      mape_seleccion: number
+      mape_test: number
+      mape_test_ingenuo: number
+      mejora_vs_ingenuo_pct: number
+      mape_seleccion_por_modelo: Record<string, number>
+    }
+  >
+  semilla: number
+  fecha_entrenamiento: string
+}
+
+export interface ResultadoA3 {
+  modelo: string
+  backtest: Record<string, { n_cortes: number; mae_eur_mwh: Record<string, number>; cobertura_p10_p90_pct: number }>
+  parametros: { phi: number; phi_estacional: number; sigma_residuos: number; mediana_largo_plazo_eur_mwh: number; aic: number }
+  periodo_completo: { anios: string; bajo_p10: number; medio_p50: number; alto_p90: number }
+  cortes: { horizonte: number; anio: number; real: number; p10: number; p50: number; p90: number; ingenuo: number; media_3a: number; dentro: boolean }[]
+  semilla: number
+  fecha_entrenamiento: string
+}
+
+export interface ResultadosModelos {
+  A1?: ResultadoA1
+  A3?: ResultadoA3
+}
+
 async function pedir<T>(url: string, cuerpo?: unknown): Promise<T> {
   const r = await fetch(url, {
     method: cuerpo === undefined ? 'GET' : 'POST',
@@ -324,6 +360,7 @@ export const api = {
     pedir<PrevisionDemanda>(`/api/previsiones/demanda?ccaa=${encodeURIComponent(ccaa)}`),
   previsionPrecio: () => pedir<PrevisionPrecio>('/api/previsiones/precio'),
   escenariosPrecio: () => pedir<EscenariosPrecio>('/api/previsiones/precio-escenarios'),
+  modelos: () => pedir<ResultadosModelos>('/api/modelos'),
   catalogo: () =>
     pedir<{
       oro: Record<string, { archivo?: string; descripcion?: string; filas?: number; columnas?: Record<string, string> }>

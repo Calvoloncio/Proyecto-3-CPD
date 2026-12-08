@@ -361,6 +361,14 @@ def prevision_demanda(ccaa: str = series.ESPANA) -> Json:
     return respuesta(series.prevision_demanda(ccaa))
 
 
+@app.get("/api/modelos")
+def modelos_entrenados() -> Json:
+    """Métricas guardadas de los modelos del plan (A1, A3...) ya entrenados."""
+    from proyecto_3_cpd.modelos import resultados
+
+    return respuesta(resultados.resultados())
+
+
 @app.get("/api/previsiones/precio-escenarios")
 def escenarios_precio() -> Json:
     """Escenarios de precio a 20 años (modelo A3), si están entrenados."""

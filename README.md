@@ -148,6 +148,7 @@ polígonos simplificados de municipios y provincias (tarda un minuto); después 
 | GET | `/api/movilidad/{mun_code}` | De dónde vienen los trabajadores de un municipio |
 | GET | `/api/series/demanda`, `/api/series/precio` | Históricos de demanda y precio |
 | GET | `/api/previsiones/demanda`, `/api/previsiones/precio` | Previsiones con su backtest |
+| GET | `/api/modelos` | Métricas guardadas de los modelos entrenados (A1, A3) |
 | GET | `/api/previsiones/precio-escenarios` | Escenarios de precio a 20 años (A3; 404 si no está entrenado) |
 | GET | `/api/geo/sin-municipio` | Terrenos compartidos que no son de ningún municipio |
 | GET | `/api/datos/catalogo` | Catálogo de tablas de Plata |
