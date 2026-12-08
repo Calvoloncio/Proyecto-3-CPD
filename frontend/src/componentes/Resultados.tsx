@@ -15,9 +15,10 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
-import { api, DIMENSIONES, fmt, NOMBRE_DIMENSION } from '../api'
+import { api, DIMENSIONES, fmt } from '../api'
 import type { FilaRanking } from '../api'
 import { useEstado } from '../estado'
+import { useIdioma, useTraducciones } from '../idioma'
 import { COLOR_DIMENSION, rampa, rgb } from './color'
 
 // Número que se anima hasta su valor (cuenta rápida)
@@ -69,21 +70,22 @@ export function Anillo({ nota, tam = 74 }: { nota: number; tam?: number }) {
   )
 }
 
-const NOMBRE_FILTRO: Record<string, string> = {
-  capacidad_red: 'Capacidad de red',
-  presupuesto: 'Presupuesto',
-  retorno: 'Retorno',
-  gasto_mensual: 'Gasto mensual',
-  trabajadores: 'Talento',
-  alquiler: 'Alquiler',
-  estres_hidrico: 'Estrés hídrico',
-  fibra: 'Fibra',
-  poblacion: 'Población',
+const NOMBRE_FILTRO: Record<string, [string, string]> = {
+  capacidad_red: ['Capacidad de red', 'Grid capacity'],
+  presupuesto: ['Presupuesto', 'Budget'],
+  retorno: ['Retorno', 'Payback'],
+  gasto_mensual: ['Gasto mensual', 'Monthly cost'],
+  trabajadores: ['Talento', 'Talent'],
+  alquiler: ['Alquiler', 'Rent'],
+  estres_hidrico: ['Estrés hídrico', 'Water stress'],
+  fibra: ['Fibra', 'Fibre'],
+  poblacion: ['Población', 'Population'],
 }
 
 export function Ranking() {
   const { evaluacion, cargando, error, seleccionado, setSeleccionado } = useEstado()
-  if (error) return <div className="aviso error">No se pudo evaluar: {error}</div>
+  const { t } = useIdioma()
+  if (error) return <div className="aviso error">{t('No se pudo evaluar', 'Evaluation failed')}: {error}</div>
   if (!evaluacion) return <div className="esqueleto" style={{ height: 400 }} />
   const r = evaluacion.resumen
   return (
@@ -91,12 +93,17 @@ export function Ranking() {
       <div className="ranking-resumen">
         {r.modo === 'cumplen' ? (
           <p>
-            <b>{fmt.n(r.cumplen_todo)}</b> de {fmt.n(r.evaluados)} municipios cumplen todos los filtros.
+            <b>{fmt.n(r.cumplen_todo)}</b> {t('de', 'of')} {fmt.n(r.evaluados)}{' '}
+            {t('municipios cumplen todos los filtros.', 'municipalities pass every filter.')}
           </p>
         ) : (
           <p className="aviso">
-            Ningún municipio cumple todos los filtros. Se muestran los <b>más cercanos</b>: primero los que cumplen
-            más filtros y, a igualdad, los que se quedan más cerca del límite.
+            {t('Ningún municipio cumple todos los filtros. Se muestran los ', 'No municipality passes every filter. Showing the ')}
+            <b>{t('más cercanos', 'closest ones')}</b>
+            {t(
+              ': primero los que cumplen más filtros y, a igualdad, los que se quedan más cerca del límite.',
+              ': first those passing the most filters and, on a tie, those closest to the limits.',
+            )}
           </p>
         )}
       </div>
@@ -110,6 +117,8 @@ export function Ranking() {
 }
 
 function FilaMunicipio({ f, activo, onClick }: { f: FilaRanking; activo: boolean; onClick: () => void }) {
+  const { t } = useIdioma()
+  const tr = useTraducciones()
   const fallados = Object.entries(f.filtros).filter(([, ok]) => !ok)
   return (
     <li className={`fila-municipio ${activo ? 'activo' : ''}`} onClick={onClick} style={{ animationDelay: `${Math.min(f.ranking, 20) * 25}ms` }}>
@@ -122,17 +131,19 @@ function FilaMunicipio({ f, activo, onClick }: { f: FilaRanking; activo: boolean
           </span>
         </div>
         <div className="fila-sub">
-          {f.prov_name} · retorno {fmt.anios(f.retorno_anios)} · PUE {fmt.n(f.pue, 2)}
+          {f.prov_name} · {t('retorno', 'payback')} {fmt.anios(f.retorno_anios)} · PUE {fmt.n(f.pue, 2)}
         </div>
         <div className="mini-dims">
           {DIMENSIONES.map((d) => (
-            <span key={d} title={`${NOMBRE_DIMENSION[d]}: ${fmt.n(f[d])}`}>
+            <span key={d} title={`${tr.dimension(d)}: ${fmt.n(f[d])}`}>
               <i style={{ height: `${f[d]}%`, background: COLOR_DIMENSION[d] }} />
             </span>
           ))}
         </div>
         {fallados.length > 0 && (
-          <div className="fallados">No cumple: {fallados.map(([k]) => NOMBRE_FILTRO[k] ?? k).join(', ')}</div>
+          <div className="fallados">
+            {t('No cumple', 'Fails')}: {fallados.map(([k]) => (NOMBRE_FILTRO[k] ? t(...NOMBRE_FILTRO[k]) : k)).join(', ')}
+          </div>
         )}
       </div>
     </li>
@@ -141,17 +152,19 @@ function FilaMunicipio({ f, activo, onClick }: { f: FilaRanking; activo: boolean
 
 export function PanelFicha() {
   const { ficha, cargandoFicha, setSeleccionado, evaluacion, seleccionado } = useEstado()
+  const { t } = useIdioma()
+  const tr = useTraducciones()
   const [vista, setVista] = useState<'resumen' | 'economia' | 'impacto'>('resumen')
   if (!ficha) return <div className="esqueleto" style={{ height: 500 }} />
   const m = ficha.municipio
   const c = ficha.costes
   const puesto = evaluacion?.mapa.mun_code.indexOf(seleccionado ?? '') ?? -1
-  const radar = DIMENSIONES.map((d) => ({ dim: NOMBRE_DIMENSION[d], valor: ficha.dimensiones[d] }))
+  const radar = DIMENSIONES.map((d) => ({ dim: tr.dimension(d), valor: ficha.dimensiones[d] }))
   const saturada = (ficha.impacto.pct_capacidad_red_usada ?? 0) > 100
 
   return (
     <div className={`ficha ${cargandoFicha ? 'recargando' : ''}`}>
-      <button className="volver" onClick={() => setSeleccionado(null)}>← Ranking</button>
+      <button className="volver" onClick={() => setSeleccionado(null)}>← {t('Ranking', 'Ranking')}</button>
       <header className="ficha-cab">
         <Anillo nota={ficha.puntuacion} />
         <div>
@@ -159,8 +172,8 @@ export function PanelFicha() {
           <p>
             {m.prov_name} · {m.ccaa_name}
             <br />
-            {fmt.n(Number(m.poblacion))} hab. · {fmt.n(Number(m.elevacion_m))} m
-            {puesto >= 0 && <> · puesto <b>{fmt.n(puesto + 1)}</b></>}
+            {fmt.n(Number(m.poblacion))} {t('hab.', 'inhab.')} · {fmt.n(Number(m.elevacion_m))} m
+            {puesto >= 0 && <> · {t('puesto', 'rank')} <b>{fmt.n(puesto + 1)}</b></>}
           </p>
         </div>
       </header>
@@ -168,7 +181,7 @@ export function PanelFicha() {
       <div className="pestanas">
         {(['resumen', 'economia', 'impacto'] as const).map((v) => (
           <button key={v} className={vista === v ? 'activo' : ''} onClick={() => setVista(v)}>
-            {v === 'resumen' ? 'Resumen' : v === 'economia' ? 'Economía' : 'Impacto'}
+            {v === 'resumen' ? t('Resumen', 'Summary') : v === 'economia' ? t('Economía', 'Economics') : t('Impacto', 'Impact')}
           </button>
         ))}
       </div>
@@ -185,25 +198,25 @@ export function PanelFicha() {
               </RadarChart>
             </ResponsiveContainer>
           </div>
-          <h3 className="sub">Puntos fuertes</h3>
+          <h3 className="sub">{t('Puntos fuertes', 'Strengths')}</h3>
           <ul className="rasgos fuertes">
             {ficha.fortalezas.length ? ficha.fortalezas.map((r) => (
               <li key={r.variable}>
                 <i style={{ background: COLOR_DIMENSION[r.dimension] }} />
-                <span>{r.texto}</span>
+                <span>{tr.rasgo(r, fmt.n)}</span>
                 <em>p{r.percentil}</em>
               </li>
-            )) : <li className="vacio">Ninguna variable destaca (percentil ≥ 80)</li>}
+            )) : <li className="vacio">{t('Ninguna variable destaca (percentil ≥ 80)', 'No variable stands out (percentile ≥ 80)')}</li>}
           </ul>
-          <h3 className="sub">Puntos débiles</h3>
+          <h3 className="sub">{t('Puntos débiles', 'Weaknesses')}</h3>
           <ul className="rasgos debiles">
             {ficha.debilidades.length ? ficha.debilidades.map((r) => (
               <li key={r.variable}>
                 <i style={{ background: COLOR_DIMENSION[r.dimension] }} />
-                <span>{r.texto}</span>
+                <span>{tr.rasgo(r, fmt.n)}</span>
                 <em>p{r.percentil}</em>
               </li>
-            )) : <li className="vacio">Sin puntos débiles claros (percentil ≤ 20)</li>}
+            )) : <li className="vacio">{t('Sin puntos débiles claros (percentil ≤ 20)', 'No clear weaknesses (percentile ≤ 20)')}</li>}
           </ul>
         </>
       )}
@@ -211,16 +224,16 @@ export function PanelFicha() {
       {vista === 'economia' && (
         <>
           <div className="kpis">
-            <div><span>Inversión (CAPEX)</span><b><Contador valor={c.capex_eur} formato={fmt.eur} /></b></div>
-            <div><span>Gasto anual (OPEX)</span><b><Contador valor={c.opex_anual_eur} formato={fmt.eur} /></b></div>
-            <div><span>Ingresos anuales</span><b><Contador valor={c.ingresos_anual_eur} formato={fmt.eur} /></b></div>
-            <div><span>Retorno</span><b>{fmt.anios(c.retorno_anios)}</b></div>
-            <div><span>VAN (8 %)</span><b className={c.van_eur >= 0 ? 'bien' : 'mal'}><Contador valor={c.van_eur} formato={fmt.eur} /></b></div>
-            <div><span>TIR</span><b>{c.tir == null ? '—' : fmt.pct(c.tir * 100, 1)}</b></div>
-            <div><span>PUE estimado</span><b>{fmt.n(c.pue, 3)}</b></div>
-            <div><span>Precio electricidad</span><b>{fmt.n(c.precio_kwh * 1000, 1)} €/MWh</b></div>
+            <div><span>{t('Inversión (CAPEX)', 'Investment (CAPEX)')}</span><b><Contador valor={c.capex_eur} formato={fmt.eur} /></b></div>
+            <div><span>{t('Gasto anual (OPEX)', 'Annual cost (OPEX)')}</span><b><Contador valor={c.opex_anual_eur} formato={fmt.eur} /></b></div>
+            <div><span>{t('Ingresos anuales', 'Annual revenue')}</span><b><Contador valor={c.ingresos_anual_eur} formato={fmt.eur} /></b></div>
+            <div><span>{t('Retorno', 'Payback')}</span><b>{fmt.anios(c.retorno_anios)}</b></div>
+            <div><span>{t('VAN (8 %)', 'NPV (8 %)')}</span><b className={c.van_eur >= 0 ? 'bien' : 'mal'}><Contador valor={c.van_eur} formato={fmt.eur} /></b></div>
+            <div><span>{t('TIR', 'IRR')}</span><b>{c.tir == null ? '—' : fmt.pct(c.tir * 100, 1)}</b></div>
+            <div><span>{t('PUE estimado', 'Estimated PUE')}</span><b>{fmt.n(c.pue, 3)}</b></div>
+            <div><span>{t('Precio electricidad', 'Electricity price')}</span><b>{fmt.n(c.precio_kwh * 1000, 1)} €/MWh</b></div>
           </div>
-          <h3 className="sub">Caja acumulada</h3>
+          <h3 className="sub">{t('Caja acumulada', 'Cumulative cash')}</h3>
           <ResponsiveContainer width="100%" height={170}>
             <AreaChart data={c.flujos} margin={{ left: 0, right: 8, top: 6 }}>
               <defs>
@@ -233,13 +246,13 @@ export function PanelFicha() {
               <XAxis dataKey="anio" tick={{ fill: '#64748b', fontSize: 10 }} />
               <YAxis tickFormatter={(v) => fmt.eur(v)} tick={{ fill: '#64748b', fontSize: 10 }} width={62} />
               <ReferenceLine y={0} stroke="#f8fafc" strokeDasharray="3 3" />
-              <Tooltip contentStyle={{ background: '#0f172a', border: '1px solid #1e293b' }} formatter={(v) => fmt.eur(Number(v))} labelFormatter={(l) => `Año ${l}`} />
+              <Tooltip contentStyle={{ background: '#0f172a', border: '1px solid #1e293b' }} formatter={(v) => fmt.eur(Number(v))} labelFormatter={(l) => `${t('Año', 'Year')} ${l}`} />
               <Area dataKey="acumulado" stroke="#2dd4bf" fill="url(#caja)" strokeWidth={2} />
             </AreaChart>
           </ResponsiveContainer>
-          <h3 className="sub">Reparto del gasto anual</h3>
+          <h3 className="sub">{t('Reparto del gasto anual', 'Annual cost breakdown')}</h3>
           <BarraReparto partes={c.opex_desglose} />
-          <Link className="boton" to={`/simulador?municipio=${m.mun_code}`}>Abrir en el simulador →</Link>
+          <Link className="boton" to={`/simulador?municipio=${m.mun_code}`}>{t('Abrir en el simulador', 'Open in the simulator')} →</Link>
         </>
       )}
 
@@ -247,23 +260,29 @@ export function PanelFicha() {
         <>
           {saturada && (
             <div className="aviso error">
-              La red cercana no tiene potencia suficiente: el CPD pediría el{' '}
-              <b>{fmt.pct(ficha.impacto.pct_capacidad_red_usada, 0)}</b> de la capacidad libre a 50 km. Haría falta
-              una nueva línea o subestación.
+              {t('La red cercana no tiene potencia suficiente: el CPD pediría el', 'The nearby grid lacks capacity: the data centre would need')}{' '}
+              <b>{fmt.pct(ficha.impacto.pct_capacidad_red_usada, 0)}</b>{' '}
+              {t(
+                'de la capacidad libre a 50 km. Haría falta una nueva línea o subestación.',
+                'of the free capacity within 50 km. A new line or substation would be needed.',
+              )}
             </div>
           )}
           <div className="kpis">
-            <div><span>Potencia pedida a la red</span><b>{fmt.n(c.potencia_red_mw, 1)} MW</b></div>
-            <div><span>Uso de la capacidad libre</span><b className={saturada ? 'mal' : ''}>{fmt.pct(ficha.impacto.pct_capacidad_red_usada, 1)}</b></div>
-            <div><span>Energía al año</span><b>{fmt.n(c.energia_mwh / 1000, 1)} GWh</b></div>
-            <div><span>Equivale a</span><b>{fmt.n(ficha.impacto.energia_equivalente_hogares)} hogares</b></div>
-            <div><span>Agua al día</span><b>{fmt.n((ficha.impacto.agua_litros_dia ?? 0) / 1000)} m³</b></div>
-            <div><span>Equivale a</span><b>{fmt.n(ficha.impacto.agua_equivalente_personas)} personas</b></div>
-            <div><span>CO₂ al año</span><b>{fmt.n(c.co2_t)} t</b></div>
-            <div><span>Empleos directos</span><b>{fmt.n(ficha.impacto.empleos_directos)}</b></div>
+            <div><span>{t('Potencia pedida a la red', 'Power drawn from the grid')}</span><b>{fmt.n(c.potencia_red_mw, 1)} MW</b></div>
+            <div><span>{t('Uso de la capacidad libre', 'Use of free capacity')}</span><b className={saturada ? 'mal' : ''}>{fmt.pct(ficha.impacto.pct_capacidad_red_usada, 1)}</b></div>
+            <div><span>{t('Energía al año', 'Energy per year')}</span><b>{fmt.n(c.energia_mwh / 1000, 1)} GWh</b></div>
+            <div><span>{t('Equivale a', 'Equivalent to')}</span><b>{fmt.n(ficha.impacto.energia_equivalente_hogares)} {t('hogares', 'homes')}</b></div>
+            <div><span>{t('Agua al día', 'Water per day')}</span><b>{fmt.n((ficha.impacto.agua_litros_dia ?? 0) / 1000)} m³</b></div>
+            <div><span>{t('Equivale a', 'Equivalent to')}</span><b>{fmt.n(ficha.impacto.agua_equivalente_personas)} {t('personas', 'people')}</b></div>
+            <div><span>{t('CO₂ al año', 'CO₂ per year')}</span><b>{fmt.n(c.co2_t)} t</b></div>
+            <div><span>{t('Empleos directos', 'Direct jobs')}</span><b>{fmt.n(ficha.impacto.empleos_directos)}</b></div>
           </div>
           <p className="ayuda">
-            Los trabajadores que vienen de otros municipios se ven como arcos en el mapa (datos de movilidad del Mitma).
+            {t(
+              'Los trabajadores que vienen de otros municipios se ven como arcos en el mapa (datos de movilidad del Mitma).',
+              'Workers commuting from other municipalities are drawn as arcs on the map (Mitma mobility data).',
+            )}
           </p>
         </>
       )}
@@ -272,20 +291,21 @@ export function PanelFicha() {
 }
 
 export function BarraReparto({ partes }: { partes: Record<string, number> }) {
+  const tr = useTraducciones()
   const total = Object.values(partes).reduce((a, b) => a + b, 0) || 1
   const colores = ['#fbbf24', '#60a5fa', '#a78bfa', '#f472b6', '#34d399']
   return (
     <div className="reparto">
       <div className="reparto-barra">
         {Object.entries(partes).map(([k, v], i) => (
-          <span key={k} style={{ flex: v, background: colores[i % colores.length] }} title={`${k}: ${fmt.eur(v)}`} />
+          <span key={k} style={{ flex: v, background: colores[i % colores.length] }} title={`${tr.partida(k)}: ${fmt.eur(v)}`} />
         ))}
       </div>
       <div className="reparto-leyenda">
         {Object.entries(partes).map(([k, v], i) => (
           <span key={k}>
             <i style={{ background: colores[i % colores.length] }} />
-            {k} <b>{fmt.pct((v / total) * 100)}</b>
+            {tr.partida(k)} <b>{fmt.pct((v / total) * 100)}</b>
           </span>
         ))}
       </div>
@@ -295,6 +315,7 @@ export function BarraReparto({ partes }: { partes: Record<string, number> }) {
 
 export function Buscador() {
   const { setSeleccionado } = useEstado()
+  const { t } = useIdioma()
   const [q, setQ] = useState('')
   const [res, setRes] = useState<Awaited<ReturnType<typeof api.buscar>>['resultados']>([])
   useEffect(() => {
@@ -304,7 +325,7 @@ export function Buscador() {
   }, [q])
   return (
     <div className="buscador">
-      <input placeholder="Buscar municipio…" value={q} onChange={(e) => setQ(e.target.value)} />
+      <input placeholder={t('Buscar municipio…', 'Search municipality…')} value={q} onChange={(e) => setQ(e.target.value)} />
       {res.length > 0 && (
         <ul>
           {res.map((r) => (

@@ -1,4 +1,5 @@
 // Tipos y llamadas a la API FastAPI (proyecto_3_cpd/api/main.py)
+import { idiomaActual } from './idioma'
 
 export const DIMENSIONES = [
   'energia',
@@ -285,6 +286,7 @@ export const api = {
   geo: () => pedir<GeoJSON.FeatureCollection>('/api/geo/municipios'),
   geoMunicipiosProvincia: (prov: string) => pedir<GeoJSON.FeatureCollection>(`/api/geo/municipios/${prov}`),
   geoProvincias: () => pedir<GeoJSON.FeatureCollection>('/api/geo/provincias'),
+  geoSinMunicipio: () => pedir<GeoJSON.FeatureCollection>('/api/geo/sin-municipio'),
   ciudades: () =>
     pedir<{ ciudades: { mun_code: string; mun_name: string; lat: number; lon: number; poblacion: number }[] }>('/api/ciudades'),
   capa: (nombre: string) => pedir<Capa>(`/api/capas/${nombre}`),
@@ -310,7 +312,18 @@ export const api = {
 
 // --- Formato -------------------------------------------------------------------
 
-const nf = (d: number) => new Intl.NumberFormat('es-ES', { maximumFractionDigits: d })
+// Los formateadores se crean una vez por idioma y número de decimales
+const cacheNf = new Map<string, Intl.NumberFormat>()
+const nf = (d: number) => {
+  const en = idiomaActual() === 'en'
+  const clave = `${en ? 'en' : 'es'}${d}`
+  let f = cacheNf.get(clave)
+  if (!f) {
+    f = new Intl.NumberFormat(en ? 'en-GB' : 'es-ES', { maximumFractionDigits: d })
+    cacheNf.set(clave, f)
+  }
+  return f
+}
 
 export const fmt = {
   n: (v: number | null | undefined, d = 0) => (v == null ? '—' : nf(d).format(v)),
@@ -318,10 +331,15 @@ export const fmt = {
   eur: (v: number | null | undefined) => {
     if (v == null) return '—'
     const a = Math.abs(v)
-    if (a >= 1e9) return `${nf(2).format(v / 1e9)} mil M€`
-    if (a >= 1e6) return `${nf(1).format(v / 1e6)} M€`
-    if (a >= 1e3) return `${nf(0).format(v / 1e3)} k€`
-    return `${nf(0).format(v)} €`
+    const en = idiomaActual() === 'en'
+    if (a >= 1e9) return en ? `€${nf(2).format(v / 1e9)}bn` : `${nf(2).format(v / 1e9)} mil M€`
+    if (a >= 1e6) return en ? `€${nf(1).format(v / 1e6)}M` : `${nf(1).format(v / 1e6)} M€`
+    if (a >= 1e3) return en ? `€${nf(0).format(v / 1e3)}k` : `${nf(0).format(v / 1e3)} k€`
+    return en ? `€${nf(0).format(v)}` : `${nf(0).format(v)} €`
   },
-  anios: (v: number | null | undefined) => (v == null ? 'nunca' : `${nf(1).format(v)} años`),
+  anios: (v: number | null | undefined) => {
+    const en = idiomaActual() === 'en'
+    if (v == null) return en ? 'never' : 'nunca'
+    return `${nf(1).format(v)} ${en ? 'years' : 'años'}`
+  },
 }

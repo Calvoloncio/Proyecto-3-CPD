@@ -1,6 +1,7 @@
 // Mapa real de España sobre MapLibre con las capas de deck.gl encima. De lejos se
-// pintan las 52 provincias (ligero); al acercarse, los 8.131 municipios (IGN/CNIG).
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+// pintan las 52 provincias (ligero); al acercarse, los municipios de las provincias
+// que hay en pantalla (IGN/CNIG).
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import MapGL, { NavigationControl, useControl } from 'react-map-gl/maplibre'
 import type { MapRef } from 'react-map-gl/maplibre'
 import { MapboxOverlay } from '@deck.gl/mapbox'
@@ -14,7 +15,8 @@ import urlWorker from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import { api, fmt } from '../api'
 import type { Capa, FilaRanking, Movilidad, PuntoCapa } from '../api'
 import { useEstado } from '../estado'
-import { rampa } from './color'
+import { useIdioma } from '../idioma'
+import { GRIS_DESCARTADO, rampa } from './color'
 import type { RGB } from './color'
 
 // Mapa base sin etiquetas: los nombres de las ciudades se pintan con deck.gl por
@@ -24,25 +26,36 @@ setWorkerUrl(urlWorker)
 const ESTILO = 'https://basemaps.cartocdn.com/gl/dark-matter-nolabels-gl-style/style.json'
 const VISTA_PENINSULA = { longitude: -3.6, latitude: 40.1, zoom: 5.35, pitch: 0, bearing: 0 }
 const VISTA_CANARIAS = { longitude: -15.7, latitude: 28.4, zoom: 6.8, pitch: 0, bearing: 0 }
+// Del mapa base solo se quedan el fondo, el agua y las fronteras: carreteras,
+// edificios y usos del suelo quedan tapados por los colores y solo gastan GPU
+const CAPAS_BASE = new Set(['background', 'water', 'water_shadow', 'boundary_country_outline', 'boundary_country_inner'])
+
+const FUENTE = '"Inter Variable", Inter, "Segoe UI", system-ui, sans-serif'
+
+type Traductor = (es: string, en: string) => string
 
 // Capas de puntos opcionales: color y tamaño de cada una
 export const CAPAS_PUNTOS: {
   nombre: string
   titulo: string
+  tituloEn: string
   color: RGB
   radio: (p: PuntoCapa) => number
-  texto: (p: PuntoCapa) => string
+  texto: (p: PuntoCapa, t: Traductor) => string
 }[] = [
   {
     nombre: 'nudos_ree',
     titulo: 'Nudos REE con capacidad',
+    tituloEn: 'REE nodes with capacity',
     color: [250, 204, 21],
     radio: (p) => 2 + Math.sqrt(Number(p.disponible_demanda_rdd_mw) || 0) / 6,
-    texto: (p) => `Nudo ${p.nudo} (${p.tension_kv} kV)\n${fmt.n(Number(p.disponible_demanda_rdd_mw))} MW libres para demanda`,
+    texto: (p, t) =>
+      `${t('Nudo', 'Node')} ${p.nudo} (${p.tension_kv} kV)\n${fmt.n(Number(p.disponible_demanda_rdd_mw))} ${t('MW libres para demanda', 'MW free for demand')}`,
   },
   {
     nombre: 'cpd_existentes',
     titulo: 'CPD existentes',
+    tituloEn: 'Existing data centres',
     color: [56, 189, 248],
     radio: () => 5,
     texto: (p) => `${p.nombre}\n${p.operador ?? ''} · ${p.ciudad ?? ''}`,
@@ -50,41 +63,47 @@ export const CAPAS_PUNTOS: {
   {
     nombre: 'ixp',
     titulo: 'Puntos neutros (IXP)',
+    tituloEn: 'Internet exchanges (IXP)',
     color: [167, 139, 250],
     radio: (p) => 5 + Math.sqrt(Number(p.n_redes) || 0) / 2,
-    texto: (p) => `${p.nombre} · ${p.ciudad}\n${p.n_redes ?? '?'} redes conectadas`,
+    texto: (p, t) => `${p.nombre} · ${p.ciudad}\n${p.n_redes ?? '?'} ${t('redes conectadas', 'connected networks')}`,
   },
   {
     nombre: 'cables_submarinos',
     titulo: 'Amarres de cables submarinos',
+    tituloEn: 'Submarine cable landings',
     color: [45, 212, 191],
     radio: () => 5,
-    texto: (p) => `Cable submarino\n${p.nombre}`,
+    texto: (p, t) => `${t('Cable submarino', 'Submarine cable')}\n${p.nombre}`,
   },
   {
     nombre: 'subestaciones',
     titulo: 'Subestaciones ≥220 kV',
+    tituloEn: 'Substations ≥220 kV',
     color: [251, 146, 60],
     radio: (p) => (Number(p.tension_max_kv) >= 400 ? 3.5 : 2.2),
-    texto: (p) => `${p.nombre ?? 'Subestación'}\n${p.tension_max_kv} kV`,
+    texto: (p, t) => `${p.nombre ?? t('Subestación', 'Substation')}\n${p.tension_max_kv} kV`,
   },
   {
     nombre: 'renovables',
     titulo: 'Centrales renovables',
+    tituloEn: 'Renewable plants',
     color: [74, 222, 128],
     radio: (p) => 1.5 + Math.sqrt(Number(p.potencia_mw) || 1) / 4,
-    texto: (p) => `${p.nombre ?? 'Central'} (${p.fuente})\n${fmt.n(Number(p.potencia_mw))} MW`,
+    texto: (p, t) => `${p.nombre ?? t('Central', 'Plant')} (${p.fuente})\n${fmt.n(Number(p.potencia_mw))} MW`,
   },
   {
     nombre: 'terremotos',
     titulo: 'Terremotos M≥4',
+    tituloEn: 'Earthquakes M≥4',
     color: [248, 113, 113],
     radio: (p) => Math.pow(1.8, Number(p.magnitud) - 3) * 3,
-    texto: (p) => `Terremoto M${p.magnitud}\n${String(p.fecha_hora_utc ?? '').slice(0, 10)} · ${p.region ?? ''}`,
+    texto: (p, t) => `${t('Terremoto', 'Earthquake')} M${p.magnitud}\n${String(p.fecha_hora_utc ?? '').slice(0, 10)} · ${p.region ?? ''}`,
   },
   {
     nombre: 'aeropuertos',
     titulo: 'Aeropuertos',
+    tituloEn: 'Airports',
     color: [226, 232, 240],
     radio: () => 4,
     texto: (p) => `${p.nombre}${p.iata ? ` (${p.iata})` : ''}`,
@@ -133,6 +152,8 @@ const ESCALONES = [
   { zoom: 8.5, poblacion: 20_000 },
 ]
 const escalonZoom = (z: number) => ESCALONES.findLastIndex((e) => z >= e.zoom)
+// Ciudades grandes: rótulo más grande y en negrita
+const GRANDE = 300_000
 
 // Quita rótulos que se pisarían: coloca primero las ciudades grandes y descarta
 // las que caen demasiado cerca de una ya colocada (en píxeles a ese zoom).
@@ -141,25 +162,128 @@ function sinSolapes(ciudades: Ciudad[], zoom: number, poblacionMin: number): Ciu
   const colocadas: Ciudad[] = []
   const orden = ciudades.filter((c) => c.poblacion >= poblacionMin).sort((a, b) => b.poblacion - a.poblacion)
   for (const c of orden) {
+    const ancho = c.poblacion >= GRANDE ? 95 : 80
     const choca = colocadas.some(
       (o) =>
-        Math.abs(o.lon - c.lon) * pxGrado < 80 &&
-        (Math.abs(o.lat - c.lat) * pxGrado) / Math.cos((c.lat * Math.PI) / 180) < 20,
+        Math.abs(o.lon - c.lon) * pxGrado < ancho &&
+        (Math.abs(o.lat - c.lat) * pxGrado) / Math.cos((c.lat * Math.PI) / 180) < 22,
     )
     if (!choca) colocadas.push(c)
   }
   return colocadas
 }
 
+// Atlas de la fuente más grande y con más margen: letras nítidas y halo limpio
+const AJUSTES_FUENTE = { sdf: true, fontSize: 96, buffer: 10, radius: 18, cutoff: 0.22, smoothing: 0.12 }
+
+// Capas que se mueven (pulso del top 10 y onda del seleccionado). Viven en su
+// propio componente: el reloj de la animación solo re-renderiza esto, no el mapa entero.
+const Superposicion = memo(function Superposicion({
+  fijas,
+  top,
+  coordSel,
+  reloj,
+  getTooltip,
+  onClick,
+}: {
+  fijas: Layer[]
+  top: FilaRanking[]
+  coordSel: [number, number] | null
+  reloj: unknown
+  getTooltip: MapboxOverlayProps['getTooltip']
+  onClick: MapboxOverlayProps['onClick']
+}) {
+  const [t, setT] = useState(-1)
+
+  // Solo unos segundos tras un cambio y a ~30 fps; nada si se pide menos movimiento
+  useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return setT(-1)
+    let id = 0
+    let ultimo = 0
+    const inicio = performance.now()
+    const paso = (ahora: number) => {
+      const s = (ahora - inicio) / 1000
+      if (s > DURACION_ANIMACION) return setT(-1)
+      if (ahora - ultimo > 33) {
+        ultimo = ahora
+        setT(s)
+      }
+      id = requestAnimationFrame(paso)
+    }
+    id = requestAnimationFrame(paso)
+    return () => cancelAnimationFrame(id)
+  }, [reloj, coordSel])
+
+  const animadas = useMemo(() => {
+    const ls: Layer[] = []
+    if (t >= 0 && top.length) {
+      const fase = (t % 2) / 2
+      ls.push(
+        new ScatterplotLayer<FilaRanking>({
+          id: 'pulso-top',
+          data: top.slice(0, 10),
+          getPosition: (f) => [f.lon, f.lat],
+          getRadius: 3000 + fase * 14000,
+          getFillColor: [45, 212, 191, Math.round(70 * (1 - fase))],
+          getLineColor: [45, 212, 191, Math.round(255 * (1 - fase))],
+          stroked: true,
+          lineWidthMinPixels: 1.5,
+          radiusMinPixels: 4,
+          updateTriggers: { getRadius: fase, getFillColor: fase, getLineColor: fase },
+        }),
+      )
+    }
+    // Anillos de 25 y 50 km alrededor del seleccionado, con una onda mientras dura la animación
+    if (coordSel) {
+      const onda = t >= 0 ? (t % 2.5) / 2.5 : 1
+      ls.push(
+        new ScatterplotLayer<{ r: number; a: number }>({
+          id: 'anillos',
+          data: [
+            { r: 25000, a: 200 },
+            { r: 50000, a: 140 },
+            { r: 50000 * onda, a: Math.round(220 * (1 - onda)) },
+          ],
+          getPosition: () => coordSel,
+          getRadius: (d) => d.r,
+          filled: false,
+          stroked: true,
+          getLineColor: (d) => [255, 255, 255, d.a],
+          lineWidthMinPixels: 1.5,
+          updateTriggers: { getRadius: onda, getLineColor: onda, getPosition: coordSel },
+        }),
+      )
+    }
+    return ls
+  }, [t, top, coordSel])
+
+  const capas = useMemo(() => [...fijas, ...animadas], [fijas, animadas])
+
+  return (
+    <DeckOverlay
+      layers={capas}
+      getTooltip={getTooltip}
+      onClick={onClick}
+      getCursor={({ isHovering }) => (isHovering ? 'pointer' : 'grab')}
+    />
+  )
+})
+
 interface Props {
   capasActivas: string[]
   modo3d: boolean
+  // Píxeles que tapan los paneles a cada lado, para encuadrar sin quedar debajo
+  margenIzq?: number
+  margenDer?: number
 }
 
-export default function Mapa({ capasActivas, modo3d }: Props) {
+export default function Mapa({ capasActivas, modo3d, margenIzq = 380, margenDer = 420 }: Props) {
   const { evaluacion, seleccionado, setSeleccionado } = useEstado()
+  const { t } = useIdioma()
   const mapa = useRef<MapRef>(null)
   const [geoProv, setGeoProv] = useState<GeoJSON.FeatureCollection | null>(null)
+  // Montes compartidos entre pueblos, que no son de ningún municipio
+  const [geoSinMun, setGeoSinMun] = useState<GeoJSON.FeatureCollection | null>(null)
   // Municipios descargados por provincia (caché en memoria) y provincias que se muestran
   const [munProv, setMunProv] = useState<Record<string, Feature[]>>({})
   const [enVista, setEnVista] = useState<string[]>([])
@@ -167,13 +291,18 @@ export default function Mapa({ capasActivas, modo3d }: Props) {
   const [capas, setCapas] = useState<Record<string, Capa>>({})
   const [movilidad, setMovilidad] = useState<Movilidad | null>(null)
   const [ciudades, setCiudades] = useState<Ciudad[]>([])
+  // Los rótulos esperan a que Inter esté cargada; si no, el atlas se haría con otra fuente
+  const [fuenteLista, setFuenteLista] = useState(false)
   // Solo guardamos el "escalón" de zoom: así React no re-renderiza en cada frame del zoom
   const [nivel, setNivel] = useState(0)
-  const [t, setT] = useState(0)
 
   useEffect(() => {
     api.geoProvincias().then(setGeoProv).catch(console.error)
+    api.geoSinMunicipio().then(setGeoSinMun).catch(console.error)
     api.ciudades().then((r) => setCiudades(r.ciudades)).catch(console.error)
+    Promise.all([document.fonts.load('600 16px "Inter Variable"'), document.fonts.load('700 16px "Inter Variable"')])
+      .catch(() => undefined)
+      .finally(() => setFuenteLista(true))
   }, [])
 
   // Caja de cada provincia, para saber cuáles caen en pantalla
@@ -241,6 +370,13 @@ export default function Mapa({ capasActivas, modo3d }: Props) {
   )
   const cargandoMun = aMostrar.length > listas.length
 
+  // Polígono del municipio elegido (para su contorno, en una capa aparte)
+  const geoSel = useMemo(() => {
+    if (!seleccionado) return null
+    const f = munProv[seleccionado.slice(0, 2)]?.find((x) => x.properties.mun_code === seleccionado)
+    return f ? [f] : null
+  }, [seleccionado, munProv])
+
   // Descarga perezosa de las capas de puntos al activarlas
   useEffect(() => {
     for (const c of capasActivas) {
@@ -252,7 +388,6 @@ export default function Mapa({ capasActivas, modo3d }: Props) {
     if (!seleccionado) return setMovilidad(null)
     api.movilidad(seleccionado).then(setMovilidad).catch(() => setMovilidad(null))
   }, [seleccionado])
-
 
   // Índice municipio -> nota / cumple / puesto
   const indice = useMemo(() => {
@@ -293,27 +428,6 @@ export default function Mapa({ capasActivas, modo3d }: Props) {
     mapa.current?.easeTo({ pitch: modo3d ? 50 : 0, bearing: modo3d ? -12 : 0, duration: 1200 })
   }, [modo3d])
 
-  // Animaciones (pulso del top 10 y onda del seleccionado): solo unos segundos tras
-  // un cambio y a ~30 fps. Antes corrían siempre a 60 fps y re-renderizaban todo.
-  useEffect(() => {
-    if (!evaluacion) return
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return setT(-1)
-    let id = 0
-    let ultimo = 0
-    const inicio = performance.now()
-    const paso = (ahora: number) => {
-      const s = (ahora - inicio) / 1000
-      if (s > DURACION_ANIMACION) return setT(-1)
-      if (ahora - ultimo > 33) {
-        ultimo = ahora
-        setT(s)
-      }
-      id = requestAnimationFrame(paso)
-    }
-    id = requestAnimationFrame(paso)
-    return () => cancelAnimationFrame(id)
-  }, [evaluacion, coordSel])
-
   // Resumen por provincia: mejor nota y cuántos municipios cumplen los filtros
   const porProvincia = useMemo(() => {
     const m = new Map<string, { mejor: number; cumplen: number; total: number }>()
@@ -343,7 +457,7 @@ export default function Mapa({ capasActivas, modo3d }: Props) {
       const c = rampa((d.mejor - minProv) / Math.max(1e-6, maxProv - minProv))
       return d.cumplen > 0 || evaluacion?.resumen.modo === 'mas_cercanos'
         ? [c[0], c[1], c[2], 205]
-        : [c[0] * 0.35 + 20, c[1] * 0.35 + 24, c[2] * 0.35 + 34, 150]
+        : GRIS_DESCARTADO
     },
     [porProvincia, minProv, maxProv, evaluacion],
   )
@@ -352,10 +466,15 @@ export default function Mapa({ capasActivas, modo3d }: Props) {
     const e = ESCALONES[Math.max(0, nivel)]
     return sinSolapes(ciudades, Math.max(e.zoom, 5.2), e.poblacion)
   }, [ciudades, nivel])
+  const [ciudadesGrandes, ciudadesPequenas] = useMemo(
+    () => [ciudadesVisibles.filter((c) => c.poblacion >= GRANDE), ciudadesVisibles.filter((c) => c.poblacion < GRANDE)],
+    [ciudadesVisibles],
+  )
 
   const alCargar = useCallback(() => {
     const m = mapa.current?.getMap()
     if (!m) return
+    for (const capa of m.getStyle().layers ?? []) if (!CAPAS_BASE.has(capa.id)) m.removeLayer(capa.id)
     m.flyTo({ ...VISTA_PENINSULA, center: [VISTA_PENINSULA.longitude, VISTA_PENINSULA.latitude], duration: 2500 })
   }, [])
 
@@ -366,14 +485,28 @@ export default function Mapa({ capasActivas, modo3d }: Props) {
       const c = rampa((d.nota - minimo) / Math.max(1e-6, maximo - minimo))
       return d.cumple || evaluacion?.resumen.modo === 'mas_cercanos'
         ? [c[0], c[1], c[2], 215]
-        : [c[0] * 0.35 + 20, c[1] * 0.35 + 24, c[2] * 0.35 + 34, 150]
+        : GRIS_DESCARTADO
     },
     [indice, minimo, maximo, evaluacion],
   )
 
-  // Capas que no dependen del reloj: se crean solo cuando cambia algo de verdad
-  const capasFijas = useMemo(() => {
+  // Polígonos: cambian poco (al evaluar o al cargar provincias). Separados del resto
+  // para que activar una capa de puntos o elegir un municipio no los recalcule.
+  const capasPoligonos = useMemo(() => {
     const ls: Layer[] = []
+    // Debajo de todo: rellena los huecos que dejan los terrenos sin municipio
+    if (geoSinMun) {
+      ls.push(
+        new GeoJsonLayer({
+          id: 'sin-municipio',
+          data: geoSinMun,
+          pickable: true,
+          stroked: false,
+          filled: true,
+          getFillColor: [92, 98, 112, 235],
+        }),
+      )
+    }
     if (geoProv) {
       ls.push(
         new GeoJsonLayer<FeatureProv['properties']>({
@@ -407,11 +540,10 @@ export default function Mapa({ capasActivas, modo3d }: Props) {
           stroked: true,
           filled: true,
           getFillColor: (f) => colorMunicipio(f as Feature),
-          getLineColor: (f) =>
-            (f as Feature).properties.mun_code === seleccionado ? [255, 255, 255, 255] : [8, 10, 16, 110],
-          getLineWidth: (f) => ((f as Feature).properties.mun_code === seleccionado ? 3 : 0.4),
+          getLineColor: [8, 10, 16, 110],
+          getLineWidth: 0.4,
           lineWidthUnits: 'pixels',
-          updateTriggers: { getFillColor: [colorMunicipio], getLineColor: [seleccionado], getLineWidth: [seleccionado] },
+          updateTriggers: { getFillColor: [colorMunicipio] },
         }),
       )
       if (geoProv) {
@@ -427,6 +559,27 @@ export default function Mapa({ capasActivas, modo3d }: Props) {
           }),
         )
       }
+    }
+    return ls
+  }, [geoSinMun, geoProv, geoMun, conMunicipios, colorProvincia, colorMunicipio])
+
+  // Resto de capas fijas (no dependen del reloj de la animación)
+  const capasFijas = useMemo(() => {
+    const ls: Layer[] = [...capasPoligonos]
+    // Contorno del municipio elegido: una capa de un solo polígono en vez de
+    // recalcular los bordes de todos los municipios al cambiar de selección
+    if (geoSel) {
+      ls.push(
+        new GeoJsonLayer<Feature['properties']>({
+          id: 'municipio-elegido',
+          data: geoSel,
+          filled: false,
+          stroked: true,
+          getLineColor: [255, 255, 255, 255],
+          getLineWidth: 3,
+          lineWidthUnits: 'pixels',
+        }),
+      )
     }
 
     for (const def of CAPAS_PUNTOS) {
@@ -485,7 +638,6 @@ export default function Mapa({ capasActivas, modo3d }: Props) {
       )
     }
 
-
     ls.push(
       new ScatterplotLayer<FilaRanking>({
         id: 'top',
@@ -499,71 +651,62 @@ export default function Mapa({ capasActivas, modo3d }: Props) {
         stroked: true,
         lineWidthMinPixels: 1.5,
       }),
-      // Nombres de ciudades: más pueblos cuanto más zoom
-      new TextLayer<Ciudad>({
-        id: 'ciudades',
-        data: ciudadesVisibles,
-        getPosition: (c) => [c.lon, c.lat],
-        getText: (c) => c.mun_name,
-        getSize: (c) => (c.poblacion > 1e6 ? 15 : c.poblacion > 3e5 ? 13 : 11.5),
-        getColor: [241, 245, 249, 235],
-        fontFamily: 'Inter, Segoe UI, system-ui, sans-serif',
-        fontWeight: 600,
-        outlineWidth: 3,
-        outlineColor: [5, 7, 13, 230],
-        fontSettings: { sdf: true },
-        characterSet: 'auto',
-        getPixelOffset: [0, -10],
-      }),
     )
-    return ls
-  }, [geoProv, geoMun, conMunicipios, colorProvincia, colorMunicipio, seleccionado, capas, capasActivas, movilidad, modo3d, top, minimo, maximo, ciudadesVisibles])
 
-  // Capas animadas: pocas y pequeñas, lo único que se rehace en cada frame
-  const capasAnimadas = useMemo(() => {
-    const ls: Layer[] = []
-    if (t >= 0 && top.length) {
-      const fase = (t % 2) / 2
+    if (fuenteLista) {
+      // Punto de cada ciudad rotulada: ata el nombre a su sitio en el mapa
       ls.push(
-        new ScatterplotLayer<FilaRanking>({
-          id: 'pulso-top',
-          data: top.slice(0, 10),
-          getPosition: (f) => [f.lon, f.lat],
-          getRadius: 3000 + fase * 14000,
-          getFillColor: [45, 212, 191, Math.round(70 * (1 - fase))],
-          getLineColor: [45, 212, 191, Math.round(255 * (1 - fase))],
+        new ScatterplotLayer<Ciudad>({
+          id: 'ciudades-punto',
+          data: ciudadesVisibles,
+          getPosition: (c) => [c.lon, c.lat],
+          getRadius: (c) => (c.poblacion >= GRANDE ? 3 : 2.2),
+          radiusUnits: 'pixels',
+          getFillColor: [248, 250, 252, 240],
+          getLineColor: [5, 7, 13, 220],
           stroked: true,
-          lineWidthMinPixels: 1.5,
-          radiusMinPixels: 4,
-          updateTriggers: { getRadius: fase, getFillColor: fase, getLineColor: fase },
+          lineWidthUnits: 'pixels',
+          getLineWidth: 1.2,
+        }),
+        // Nombres: las ciudades grandes en negrita y más grandes; el resto, seminegrita
+        new TextLayer<Ciudad>({
+          id: 'ciudades-grandes',
+          data: ciudadesGrandes,
+          getPosition: (c) => [c.lon, c.lat],
+          getText: (c) => c.mun_name,
+          getSize: (c) => (c.poblacion > 1e6 ? 17 : 15),
+          getColor: [255, 255, 255, 250],
+          fontFamily: FUENTE,
+          fontWeight: 700,
+          outlineWidth: 5,
+          outlineColor: [4, 6, 12, 235],
+          fontSettings: AJUSTES_FUENTE,
+          characterSet: 'auto',
+          getTextAnchor: 'middle',
+          getAlignmentBaseline: 'bottom',
+          getPixelOffset: [0, -6],
+        }),
+        new TextLayer<Ciudad>({
+          id: 'ciudades',
+          data: ciudadesPequenas,
+          getPosition: (c) => [c.lon, c.lat],
+          getText: (c) => c.mun_name,
+          getSize: (c) => (c.poblacion > 100_000 ? 13 : 12),
+          getColor: [226, 232, 240, 240],
+          fontFamily: FUENTE,
+          fontWeight: 600,
+          outlineWidth: 4.5,
+          outlineColor: [4, 6, 12, 225],
+          fontSettings: AJUSTES_FUENTE,
+          characterSet: 'auto',
+          getTextAnchor: 'middle',
+          getAlignmentBaseline: 'bottom',
+          getPixelOffset: [0, -5],
         }),
       )
     }
-    // Anillos de 25 y 50 km alrededor del seleccionado, con una onda mientras dura la animación
-    if (coordSel) {
-      const onda = t >= 0 ? (t % 2.5) / 2.5 : 1
-      ls.push(
-        new ScatterplotLayer<{ r: number; a: number }>({
-          id: 'anillos',
-          data: [
-            { r: 25000, a: 200 },
-            { r: 50000, a: 140 },
-            { r: 50000 * onda, a: Math.round(220 * (1 - onda)) },
-          ],
-          getPosition: () => coordSel,
-          getRadius: (d) => d.r,
-          filled: false,
-          stroked: true,
-          getLineColor: (d) => [255, 255, 255, d.a],
-          lineWidthMinPixels: 1.5,
-          updateTriggers: { getRadius: onda, getLineColor: onda, getPosition: coordSel },
-        }),
-      )
-    }
     return ls
-  }, [t, top, coordSel])
-
-  const capasDeck = useMemo(() => [...capasFijas, ...capasAnimadas], [capasFijas, capasAnimadas])
+  }, [capasPoligonos, geoSel, capas, capasActivas, movilidad, modo3d, top, minimo, maximo, fuenteLista, ciudadesVisibles, ciudadesGrandes, ciudadesPequenas])
 
   const tooltip = useCallback(
     (info: PickingInfo) => {
@@ -571,34 +714,36 @@ export default function Mapa({ capasActivas, modo3d }: Props) {
       if (!o) return null
       const lid = info.layer?.id ?? ''
       let texto = ''
-      if (lid === 'provincias') {
+      if (lid === 'sin-municipio') {
+        texto = t(
+          'Terreno compartido entre varios pueblos\n(no pertenece a ningún municipio)',
+          'Land shared by several villages\n(not part of any municipality)',
+        )
+      } else if (lid === 'provincias') {
         const p = (o as unknown as FeatureProv).properties
         const d = porProvincia.get(p.prov_code)
         texto = d
-          ? `${p.prov_name}
-Mejor nota ${fmt.n(d.mejor, 1)} · ${fmt.n(d.cumplen)} de ${fmt.n(d.total)} municipios cumplen
-Clic para ver sus municipios`
-          : `${p.prov_name}
-Fuera del ámbito elegido`
+          ? `${p.prov_name}\n${t('Mejor nota', 'Best score')} ${fmt.n(d.mejor, 1)} · ${fmt.n(d.cumplen)} ${t('de', 'of')} ${fmt.n(d.total)} ${t('municipios cumplen', 'municipalities pass')}\n${t('Clic para ver sus municipios', 'Click to see its municipalities')}`
+          : `${p.prov_name}\n${t('Fuera del ámbito elegido', 'Outside the selected area')}`
       } else if (lid === 'municipios') {
         const p = (o as unknown as Feature).properties
         const d = indice.get(p.mun_code)
         texto = d
-          ? `${p.mun_name}\nNota ${fmt.n(d.nota, 1)} · puesto ${fmt.n(d.puesto)}${d.cumple ? '' : '\nNo cumple todos los filtros'}`
-          : `${p.mun_name}\nFuera del ámbito elegido`
+          ? `${p.mun_name}\n${t('Nota', 'Score')} ${fmt.n(d.nota, 1)} · ${t('puesto', 'rank')} ${fmt.n(d.puesto)}${d.cumple ? '' : `\n${t('No cumple todos los filtros', 'Does not pass every filter')}`}`
+          : `${p.mun_name}\n${t('Fuera del ámbito elegido', 'Outside the selected area')}`
       } else if (lid === 'top' || lid === 'columnas') {
         const f = o as unknown as FilaRanking
-        texto = `#${f.ranking} ${f.mun_name}\nNota ${fmt.n(f.puntuacion, 1)} · retorno ${fmt.anios(f.retorno_anios)}`
+        texto = `#${f.ranking} ${f.mun_name}\n${t('Nota', 'Score')} ${fmt.n(f.puntuacion, 1)} · ${t('retorno', 'payback')} ${fmt.anios(f.retorno_anios)}`
       } else if (lid === 'movilidad') {
         const m = o as unknown as Movilidad['origenes'][number]
-        texto = `${m.nombre}\n${fmt.n(m.personas)} trabajadores (${fmt.pct(m.pct, 1)})`
+        texto = `${m.nombre}\n${fmt.n(m.personas)} ${t('trabajadores', 'workers')} (${fmt.pct(m.pct, 1)})`
       } else if (lid.startsWith('capa-')) {
         const def = CAPAS_PUNTOS.find((c) => `capa-${c.nombre}` === lid)
-        texto = def ? def.texto(o as unknown as PuntoCapa) : ''
+        texto = def ? def.texto(o as unknown as PuntoCapa, t) : ''
       }
       return texto ? { text: texto, className: 'tooltip-mapa' } : null
     },
-    [indice, porProvincia],
+    [indice, porProvincia, t],
   )
 
   const alHacerClic = useCallback(
@@ -610,12 +755,12 @@ Fuera del ámbito elegido`
         const caja = cajas.get((o as unknown as FeatureProv).properties.prov_code)?.caja
         const m = mapa.current
         if (!caja || !m) return
-        const cam = m.cameraForBounds(caja, { padding: { top: 60, bottom: 60, left: 380, right: 420 }, maxZoom: 8.6 })
+        const cam = m.cameraForBounds(caja, { padding: { top: 60, bottom: 60, left: margenIzq, right: margenDer }, maxZoom: 8.6 })
         if (cam?.center) m.flyTo({ center: cam.center, zoom: Math.max(cam.zoom ?? 0, ZOOM_MUNICIPIOS + 0.2), duration: 1400 })
       } else if (info.layer?.id === 'municipios') setSeleccionado((o as unknown as Feature).properties.mun_code)
       else if (info.layer?.id === 'top' || info.layer?.id === 'columnas') setSeleccionado((o as unknown as FilaRanking).mun_code)
     },
-    [setSeleccionado, cajas],
+    [setSeleccionado, cajas, margenIzq, margenDer],
   )
 
   return (
@@ -627,29 +772,26 @@ Fuera del ámbito elegido`
         maxBounds={[-24, 24, 10, 47]}
         minZoom={3.5}
         maxZoom={13}
+        renderWorldCopies={false}
+        fadeDuration={0}
         onLoad={alCargar}
         onZoom={(e) => setNivel(escalonZoom(e.viewState.zoom))}
         onMoveEnd={actualizarVista}
         attributionControl={{ compact: true }}
       >
-        <DeckOverlay
-          layers={capasDeck}
-          getTooltip={tooltip}
-          onClick={alHacerClic}
-          getCursor={({ isHovering }) => (isHovering ? 'pointer' : 'grab')}
-        />
+        <Superposicion fijas={capasFijas} top={top} coordSel={coordSel} reloj={evaluacion} getTooltip={tooltip} onClick={alHacerClic} />
         <NavigationControl position="bottom-right" visualizePitch />
       </MapGL>
       <div className="mapa-vistas">
         <button onClick={() => mapa.current?.flyTo({ center: [VISTA_PENINSULA.longitude, VISTA_PENINSULA.latitude], zoom: VISTA_PENINSULA.zoom, duration: 1500 })}>
-          Península
+          {t('Península', 'Mainland')}
         </button>
         <button onClick={() => mapa.current?.flyTo({ center: [VISTA_CANARIAS.longitude, VISTA_CANARIAS.latitude], zoom: VISTA_CANARIAS.zoom, duration: 1500 })}>
-          Canarias
+          {t('Canarias', 'Canary Islands')}
         </button>
       </div>
-      {!geoProv && <div className="mapa-cargando">Cargando el mapa…</div>}
-      {cargandoMun && <div className="mapa-cargando mapa-cargando-esquina">Cargando municipios…</div>}
+      {!geoProv && <div className="mapa-cargando">{t('Cargando el mapa…', 'Loading the map…')}</div>}
+      {cargandoMun && <div className="mapa-cargando mapa-cargando-esquina">{t('Cargando municipios…', 'Loading municipalities…')}</div>}
     </div>
   )
 }
