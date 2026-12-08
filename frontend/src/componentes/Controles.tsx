@@ -1,9 +1,10 @@
 // Panel izquierdo del explorador: tipo de CPD, parámetros, filtros y escenario.
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
-import { api, DIMENSIONES, fmt, NOMBRE_DIMENSION } from '../api'
+import { api, DIMENSIONES, fmt } from '../api'
 import type { Filtros } from '../api'
 import { ESCENARIO_INICIAL, FILTROS_INICIALES, useEstado } from '../estado'
+import { useIdioma, useTraducciones } from '../idioma'
 import { COLOR_DIMENSION } from './color'
 
 const ICONO: Record<string, string> = {
@@ -16,6 +17,7 @@ const ICONO: Record<string, string> = {
 
 export function SelectorTipo() {
   const { tipos, tipo, setTipo } = useEstado()
+  const tr = useTraducciones()
   if (!tipos) return <div className="esqueleto" style={{ height: 120 }} />
   return (
     <div className="tipos">
@@ -24,10 +26,10 @@ export function SelectorTipo() {
           key={p.clave}
           className={`tipo ${p.clave === tipo ? 'activo' : ''}`}
           onClick={() => setTipo(p.clave)}
-          title={p.descripcion}
+          title={tr.tipoDescripcion(p)}
         >
           <span className="tipo-icono">{ICONO[p.clave] ?? '■'}</span>
-          <span className="tipo-nombre">{p.nombre}</span>
+          <span className="tipo-nombre">{tr.tipoNombre(p)}</span>
           <span className="tipo-mw">{fmt.n(p.potencia_ti_mw, 1)} MW</span>
         </button>
       ))}
@@ -92,6 +94,8 @@ export function Deslizador({
 
 export function ParametrosCPD() {
   const { tipos, tipo, cambios, setCambios, evaluacion } = useEstado()
+  const { t } = useIdioma()
+  const tr = useTraducciones()
   const base = tipos?.tipos.find((p) => p.clave === tipo)
   const perfil = evaluacion?.perfil.clave === tipo ? evaluacion.perfil : base
   if (!base || !perfil) return null
@@ -101,15 +105,15 @@ export function ParametrosCPD() {
 
   return (
     <>
-      <p className="descripcion">{base.descripcion}</p>
+      <p className="descripcion">{tr.tipoDescripcion(base)}</p>
       <div className="mini-kpis">
         <div><b>{fmt.n(perfil.n_racks)}</b><span>racks</span></div>
-        <div><b>{fmt.n(perfil.superficie_parcela_m2 / 10000, 1)} ha</b><span>parcela</span></div>
-        <div><b>{fmt.n(perfil.personal)}</b><span>empleos</span></div>
-        <div><b>Tier {perfil.tier}</b><span>{perfil.refrigeracion}</span></div>
+        <div><b>{fmt.n(perfil.superficie_parcela_m2 / 10000, 1)} ha</b><span>{t('parcela', 'plot')}</span></div>
+        <div><b>{fmt.n(perfil.personal)}</b><span>{t('empleos', 'jobs')}</span></div>
+        <div><b>Tier {perfil.tier}</b><span>{tr.refrigeracion(perfil.refrigeracion)}</span></div>
       </div>
       <Deslizador
-        etiqueta="Potencia TI"
+        etiqueta={t('Potencia TI', 'IT power')}
         valor={v('potencia_ti_mw', base.potencia_ti_mw)}
         min={base.rango_mw[0]}
         max={base.rango_mw[1]}
@@ -118,14 +122,14 @@ export function ParametrosCPD() {
         onChange={(x) => setCambios({ ...cambios, potencia_ti_mw: x })}
       />
       <label className="campo">
-        <span>Refrigeración</span>
+        <span>{t('Refrigeración', 'Cooling')}</span>
         <select
           value={cambios.refrigeracion ?? base.refrigeracion}
           onChange={(e) => setCambios({ ...cambios, refrigeracion: e.target.value })}
         >
           {tipos?.refrigeraciones.map((r) => (
             <option key={r.clave} value={r.clave}>
-              {r.clave} · PUE {r.pue_min}–{r.pue_max} · WUE {r.wue_l_kwh} l/kWh
+              {tr.refrigeracion(r.clave)} · PUE {r.pue_min}–{r.pue_max} · WUE {r.wue_l_kwh} l/kWh
             </option>
           ))}
         </select>
@@ -142,7 +146,7 @@ export function ParametrosCPD() {
         ))}
       </div>
       <Deslizador
-        etiqueta="Renovable contratada (PPA)"
+        etiqueta={t('Renovable contratada (PPA)', 'Contracted renewables (PPA)')}
         valor={v('pct_renovable_objetivo', base.pct_renovable_objetivo)}
         min={0}
         max={100}
@@ -151,16 +155,16 @@ export function ParametrosCPD() {
         onChange={(x) => setCambios({ ...cambios, pct_renovable_objetivo: x })}
       />
       <Deslizador
-        etiqueta="Precio de venta"
+        etiqueta={t('Precio de venta', 'Selling price')}
         valor={v('ingreso_eur_kw_mes', base.ingreso_eur_kw_mes)}
         min={50}
         max={400}
         paso={5}
-        formato={(x) => `${fmt.n(x)} €/kW·mes`}
+        formato={(x) => `${fmt.n(x)} ${t('€/kW·mes', '€/kW·month')}`}
         onChange={(x) => setCambios({ ...cambios, ingreso_eur_kw_mes: x })}
       />
       <Deslizador
-        etiqueta="Ocupación"
+        etiqueta={t('Ocupación', 'Occupancy')}
         valor={v('ocupacion', base.ocupacion)}
         min={0.3}
         max={1}
@@ -168,12 +172,17 @@ export function ParametrosCPD() {
         formato={(x) => fmt.pct(x * 100)}
         onChange={(x) => setCambios({ ...cambios, ocupacion: x })}
       />
-      <Seccion titulo="Pesos de la puntuación" abierta={false}>
-        <p className="ayuda">Cuánto importa cada dimensión para este tipo de CPD. Se normalizan para sumar 100 %.</p>
+      <Seccion titulo={t('Pesos de la puntuación', 'Score weights')} abierta={false}>
+        <p className="ayuda">
+          {t(
+            'Cuánto importa cada dimensión para este tipo de CPD. Se normalizan para sumar 100 %.',
+            'How much each dimension matters for this data centre type. They are normalised to add up to 100 %.',
+          )}
+        </p>
         {DIMENSIONES.map((d) => (
           <Deslizador
             key={d}
-            etiqueta={NOMBRE_DIMENSION[d]}
+            etiqueta={tr.dimension(d)}
             valor={pesos[d] ?? 0}
             min={0}
             max={0.5}
@@ -184,13 +193,13 @@ export function ParametrosCPD() {
         ))}
         <div className="barra-pesos">
           {DIMENSIONES.map((d) => (
-            <span key={d} style={{ flex: pesos[d] ?? 0, background: COLOR_DIMENSION[d] }} title={NOMBRE_DIMENSION[d]} />
+            <span key={d} style={{ flex: pesos[d] ?? 0, background: COLOR_DIMENSION[d] }} title={tr.dimension(d)} />
           ))}
         </div>
       </Seccion>
       {Object.keys(cambios).length > 0 && (
         <button className="enlace" onClick={() => setCambios({})}>
-          Volver a los valores de {base.nombre}
+          {t('Volver a los valores de', 'Reset to the defaults for')} {tr.tipoNombre(base)}
         </button>
       )}
     </>
@@ -210,13 +219,14 @@ function CampoNumero({
   sufijo: string
   escala?: number
 }) {
+  const { t } = useIdioma()
   return (
     <label className="campo campo-numero">
       <span>{etiqueta}</span>
       <div>
         <input
           type="number"
-          placeholder="sin límite"
+          placeholder={t('sin límite', 'no limit')}
           value={valor == null ? '' : valor / escala}
           min={0}
           onChange={(e) => onChange(e.target.value === '' ? null : Number(e.target.value) * escala)}
@@ -229,6 +239,7 @@ function CampoNumero({
 
 export function PanelFiltros() {
   const { filtros, setFiltros } = useEstado()
+  const { t } = useIdioma()
   const [territorios, setTerritorios] = useState<Awaited<ReturnType<typeof api.territorios>> | null>(null)
   useEffect(() => {
     api.territorios().then(setTerritorios).catch(console.error)
@@ -239,18 +250,18 @@ export function PanelFiltros() {
   return (
     <>
       <label className="campo">
-        <span>Comunidad autónoma</span>
+        <span>{t('Comunidad autónoma', 'Autonomous community')}</span>
         <select value={filtros.ccaa[0] ?? ''} onChange={(e) => setFiltros({ ...filtros, ccaa: e.target.value ? [e.target.value] : [], provincias: [] })}>
-          <option value="">Toda España</option>
+          <option value="">{t('Toda España', 'All of Spain')}</option>
           {territorios?.ccaa.map((c) => (
             <option key={c.ccaa_code} value={c.ccaa_code}>{c.ccaa_name}</option>
           ))}
         </select>
       </label>
       <label className="campo">
-        <span>Provincia</span>
+        <span>{t('Provincia', 'Province')}</span>
         <select value={filtros.provincias[0] ?? ''} onChange={(e) => f('provincias', e.target.value ? [e.target.value] : [])}>
-          <option value="">Todas</option>
+          <option value="">{t('Todas', 'All')}</option>
           {provincias.map((p) => (
             <option key={p.prov_code} value={p.prov_code}>{p.prov_name}</option>
           ))}
@@ -258,27 +269,28 @@ export function PanelFiltros() {
       </label>
       <label className="interruptor">
         <input type="checkbox" checked={filtros.exigir_capacidad_red} onChange={(e) => f('exigir_capacidad_red', e.target.checked)} />
-        <span>Exigir capacidad libre en la red eléctrica (≤50 km)</span>
+        <span>{t('Exigir capacidad libre en la red eléctrica (≤50 km)', 'Require free grid capacity (≤50 km)')}</span>
       </label>
-      <CampoNumero etiqueta="Presupuesto máximo" valor={filtros.presupuesto_max_eur} escala={1e6} sufijo="M€" onChange={(v) => f('presupuesto_max_eur', v)} />
-      <CampoNumero etiqueta="Gasto mensual máximo" valor={filtros.gasto_mensual_max_eur} escala={1e3} sufijo="k€/mes" onChange={(v) => f('gasto_mensual_max_eur', v)} />
-      <CampoNumero etiqueta="Retorno máximo" valor={filtros.retorno_max_anios} sufijo="años" onChange={(v) => f('retorno_max_anios', v)} />
-      <CampoNumero etiqueta="Talento mínimo a 60 km" valor={filtros.min_cualificados_60km} escala={1e3} sufijo="mil ocupados cualif." onChange={(v) => f('min_cualificados_60km', v)} />
-      <CampoNumero etiqueta="Alquiler máximo (vivienda)" valor={filtros.alquiler_max_eur} sufijo="€/mes" onChange={(v) => f('alquiler_max_eur', v)} />
-      <CampoNumero etiqueta="Fibra FTTH mínima" valor={filtros.ftth_min_pct} sufijo="%" onChange={(v) => f('ftth_min_pct', v)} />
-      <CampoNumero etiqueta="Estrés hídrico máximo" valor={filtros.estres_hidrico_max} sufijo="(0–5)" onChange={(v) => f('estres_hidrico_max', v)} />
-      <CampoNumero etiqueta="Población mínima" valor={filtros.poblacion_min} sufijo="hab." onChange={(v) => f('poblacion_min', v)} />
-      <button className="enlace" onClick={() => setFiltros(FILTROS_INICIALES)}>Quitar filtros</button>
+      <CampoNumero etiqueta={t('Presupuesto máximo', 'Maximum budget')} valor={filtros.presupuesto_max_eur} escala={1e6} sufijo="M€" onChange={(v) => f('presupuesto_max_eur', v)} />
+      <CampoNumero etiqueta={t('Gasto mensual máximo', 'Maximum monthly cost')} valor={filtros.gasto_mensual_max_eur} escala={1e3} sufijo={t('k€/mes', 'k€/month')} onChange={(v) => f('gasto_mensual_max_eur', v)} />
+      <CampoNumero etiqueta={t('Retorno máximo', 'Maximum payback')} valor={filtros.retorno_max_anios} sufijo={t('años', 'years')} onChange={(v) => f('retorno_max_anios', v)} />
+      <CampoNumero etiqueta={t('Talento mínimo a 60 km', 'Minimum talent within 60 km')} valor={filtros.min_cualificados_60km} escala={1e3} sufijo={t('mil ocupados cualif.', 'k skilled workers')} onChange={(v) => f('min_cualificados_60km', v)} />
+      <CampoNumero etiqueta={t('Alquiler máximo (vivienda)', 'Maximum housing rent')} valor={filtros.alquiler_max_eur} sufijo={t('€/mes', '€/month')} onChange={(v) => f('alquiler_max_eur', v)} />
+      <CampoNumero etiqueta={t('Fibra FTTH mínima', 'Minimum FTTH fibre')} valor={filtros.ftth_min_pct} sufijo="%" onChange={(v) => f('ftth_min_pct', v)} />
+      <CampoNumero etiqueta={t('Estrés hídrico máximo', 'Maximum water stress')} valor={filtros.estres_hidrico_max} sufijo="(0–5)" onChange={(v) => f('estres_hidrico_max', v)} />
+      <CampoNumero etiqueta={t('Población mínima', 'Minimum population')} valor={filtros.poblacion_min} sufijo={t('hab.', 'inhab.')} onChange={(v) => f('poblacion_min', v)} />
+      <button className="enlace" onClick={() => setFiltros(FILTROS_INICIALES)}>{t('Quitar filtros', 'Clear filters')}</button>
     </>
   )
 }
 
 export function PanelEscenario() {
   const { escenario, setEscenario } = useEstado()
+  const { t } = useIdioma()
   return (
     <>
       <Deslizador
-        etiqueta="Precio de la luz"
+        etiqueta={t('Precio de la luz', 'Electricity price')}
         valor={escenario.factor_precio_luz}
         min={0.5}
         max={2.5}
@@ -287,16 +299,19 @@ export function PanelEscenario() {
         onChange={(x) => setEscenario({ ...escenario, factor_precio_luz: x })}
       />
       <Deslizador
-        etiqueta="Calentamiento"
+        etiqueta={t('Calentamiento', 'Warming')}
         valor={escenario.incremento_temp_c}
         min={0}
         max={4}
         paso={0.5}
         formato={(x) => `+${fmt.n(x, 1)} °C`}
-        ayuda="Cada °C quita ~12 días de free cooling y añade ~4 días por encima de 35 °C"
+        ayuda={t(
+          'Cada °C quita ~12 días de free cooling y añade ~4 días por encima de 35 °C',
+          'Each °C removes ~12 free-cooling days and adds ~4 days above 35 °C',
+        )}
         onChange={(x) => setEscenario({ ...escenario, incremento_temp_c: x })}
       />
-      <button className="enlace" onClick={() => setEscenario(ESCENARIO_INICIAL)}>Escenario actual</button>
+      <button className="enlace" onClick={() => setEscenario(ESCENARIO_INICIAL)}>{t('Escenario actual', 'Current scenario')}</button>
     </>
   )
 }

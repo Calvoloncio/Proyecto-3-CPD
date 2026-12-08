@@ -265,6 +265,15 @@ def geo_municipios_provincia(prov_code: str) -> Response:
     )
 
 
+@app.get("/api/geo/sin-municipio")
+def geo_sin_municipio() -> Response:
+    return Response(
+        capas.geojson_sin_municipio(),
+        media_type="application/geo+json",
+        headers={"Cache-Control": "public, max-age=86400"},
+    )
+
+
 @app.get("/api/geo/provincias")
 def geo_provincias() -> Response:
     return Response(

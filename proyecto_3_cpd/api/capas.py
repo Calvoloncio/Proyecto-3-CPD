@@ -148,6 +148,51 @@ def geojson_municipios_provincia(prov_code: str) -> bytes | None:
     return _municipios_por_provincia().get(prov_code)
 
 
+def geojson_sin_municipio() -> bytes:
+    """Terrenos que no son de ningún municipio (se cachea en disco).
+
+    En España hay montes y sierras compartidos entre varios pueblos (Bardenas
+    Reales, comunidades de tierras de Burgos y Soria, parzonerías de Álava...).
+    El IGN los da con códigos 53/54, que el ETL descarta por no ser municipios,
+    así que en el mapa quedaban como huecos negros. Se recuperan como los
+    agujeros interiores de la unión de todos los municipios, quitando los que
+    tocan la costa (Mar Menor, rías, bahías), que son agua.
+    """
+    destino = CACHE_DIR / "sin_municipio.geojson"
+    if destino.exists():
+        return destino.read_bytes()
+
+    import geopandas as gpd
+    import shapely
+    from shapely.geometry import Polygon
+
+    g = gpd.read_parquet(datos.GOLD_DIR / "municipios_geo.parquet")
+    union = shapely.union_all(
+        shapely.set_precision(g.geometry.make_valid(), 0.0005).values
+    )
+    # Mismo cierre de rendijas que en las provincias (buffer en grados)
+    union = union.buffer(0.003, quad_segs=2).buffer(-0.003, quad_segs=2)
+    trozos = list(getattr(union, "geoms", [union]))
+    # Costa = contorno de la península y de las islas grandes
+    costa = shapely.union_all([p.exterior for p in trozos if p.area > 0.05])
+    huecos = [
+        h
+        for p in trozos
+        for h in (Polygon(r) for r in p.interiors)
+        if h.area >= 0.0001 and h.exterior.distance(costa) > 0.1
+    ]
+    capa = gpd.GeoDataFrame(geometry=huecos, crs=g.crs)
+    capa["geometry"] = shapely.set_precision(
+        capa.geometry.simplify(0.001, preserve_topology=True), 0.0001
+    )
+    contenido = json.dumps(
+        json.loads(capa.to_json(drop_id=True)), separators=(",", ":")
+    ).encode()
+    CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    destino.write_bytes(contenido)
+    return contenido
+
+
 def _sin_agujeros_pequenos(geom: Any, area_min: float = 0.002) -> Any:
     """Quita los huecos diminutos (restos de la unión); respeta enclaves reales."""
     from shapely.geometry import MultiPolygon, Polygon
