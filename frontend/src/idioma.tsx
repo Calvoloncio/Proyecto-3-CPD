@@ -170,6 +170,11 @@ export function useTraducciones() {
               .replace('estacionalidad 12 meses', '12-month seasonality')
               .replace('con constante sobre', 'with constant on')
               .replace('log(precio)', 'log(price)')
+              .replace('log(demanda)', 'log(demand)')
+              .replace(' sobre ', ' on ')
+              .replace('grados-día, laborables y COVID', 'degree days, working days and COVID')
+              .replace('Gradient boosting on la variación interanual', 'Gradient boosting on the year-on-year change')
+              .replace('Ingenuo estacional (mismo mes del año anterior)', 'Seasonal naive (same month last year)')
           : m,
       // La frase de un punto fuerte/débil viene en español de la API; en inglés se
       // compone con el nombre de la variable y su valor

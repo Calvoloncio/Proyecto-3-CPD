@@ -361,6 +361,15 @@ def prevision_demanda(ccaa: str = series.ESPANA) -> Json:
     return respuesta(series.prevision_demanda(ccaa))
 
 
+@app.get("/api/previsiones/precio-escenarios")
+def escenarios_precio() -> Json:
+    """Escenarios de precio a 20 años (modelo A3), si están entrenados."""
+    esc = series.escenarios_precio()
+    if esc is None:
+        raise HTTPException(404, "Modelo A3 sin entrenar")
+    return respuesta(esc)
+
+
 @app.get("/api/previsiones/precio")
 def prevision_precio() -> Json:
     """Precio mayorista a 3 años (SARIMA) con intervalo del 95 % y backtest."""

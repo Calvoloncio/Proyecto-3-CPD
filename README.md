@@ -15,7 +15,7 @@ Proyecto 3 del Máster en IA y Big Data (Stucom) · Grupo 2: Marvin Esteban y Lu
 |---|---|---|
 | **ETL** | `etl/` | Descarga las fuentes (Bronce), las limpia (Plata) y construye las tablas finales (Oro), con validaciones en cada capa. |
 | **Motor de viabilidad** | `proyecto_3_cpd/core/` | Puntuación por percentiles en 8 dimensiones con pesos según el tipo de CPD, modelo de costes (PUE, CAPEX, OPEX, VAN, TIR, retorno) y recomendador con filtros. |
-| **Series temporales** | `proyecto_3_cpd/modelos/` | Previsión de demanda eléctrica (ETS) a 10 años y de precio de la electricidad (SARIMA), con backtest frente a un modelo ingenuo. |
+| **Modelos** | `proyecto_3_cpd/modelos/`, `notebooks/` | A1: demanda eléctrica por comunidad hasta 2035 (5 modelos comparados con backtest). A3: escenarios de precio de la luz hasta 2045. Previsión de precio a 3 años (SARIMA). |
 | **API** | `proyecto_3_cpd/api/` | FastAPI: evaluación, ficha de un municipio, comparador, mapa, capas, movilidad, series y catálogo de datos. |
 | **Web** | `frontend/` | React + MapLibre + deck.gl: explorador con mapa, simulador, previsiones, fórmulas y página de datos y modelos. |
 
@@ -85,6 +85,22 @@ uv run python -m etl.build_gold        # Oro (~10 s)
 uv run python -m etl.validate_gold
 ```
 
+## Entrenar los modelos
+
+Los resultados de los modelos van a `data/gold/modelos/<id>/` (`predicciones.parquet`, `backtest.parquet` y `metricas.json`). Como `data/` no se sube a git, cada uno los regenera en su equipo:
+
+```bash
+uv run python -m proyecto_3_cpd.modelos.entrenar         # todos (~2 min)
+uv run python -m proyecto_3_cpd.modelos.entrenar A1      # solo uno
+```
+
+Si no están entrenados, la web sigue funcionando: la demanda se calcula al vuelo con un ETS y la tarjeta de escenarios de precio no aparece. El análisis de cada modelo está en `notebooks/` (por ejemplo, `A1_demanda.ipynb`).
+
+| Modelo | Qué predice | Validación |
+|---|---|---|
+| **A1** | Demanda eléctrica mensual por comunidad hasta 2035: ingenuo, ETS, SARIMA, SARIMAX con grados-día y GBM | Origen móvil: se elige con 2022-2024 y se evalúa en 2025 |
+| **A3** | Precio spot medio anual hasta 2045 en tres escenarios (P10/P50/P90), con 10.000 trayectorias simuladas | Origen móvil 2019-2025 a 1 y 2 años, y cobertura del intervalo |
+
 ## Arrancar la web
 
 ### En desarrollo (dos terminales)
@@ -132,6 +148,8 @@ polígonos simplificados de municipios y provincias (tarda un minuto); después 
 | GET | `/api/movilidad/{mun_code}` | De dónde vienen los trabajadores de un municipio |
 | GET | `/api/series/demanda`, `/api/series/precio` | Históricos de demanda y precio |
 | GET | `/api/previsiones/demanda`, `/api/previsiones/precio` | Previsiones con su backtest |
+| GET | `/api/previsiones/precio-escenarios` | Escenarios de precio a 20 años (A3; 404 si no está entrenado) |
+| GET | `/api/geo/sin-municipio` | Terrenos compartidos que no son de ningún municipio |
 | GET | `/api/datos/catalogo` | Catálogo de tablas de Plata |
 
 Documentación interactiva en http://127.0.0.1:8000/docs.
@@ -163,11 +181,12 @@ docs/                documentación de las capas y fuentes de datos
 etl/                 download/ (Bronce), clean/ (Plata), build_gold.py (Oro), validaciones
 proyecto_3_cpd/
   core/              datos, puntuación, costes, tipos de CPD y recomendador
-  modelos/           series temporales (demanda y precio)
+  modelos/           modelos del plan (A1, A3...), series y entrenar.py
   api/               FastAPI: endpoints, esquemas y capas del mapa
 frontend/src/
   paginas/           Explorador, Simulador, Previsiones, Fórmulas, Datos y modelos
   componentes/       Mapa, controles, resultados y colores
+notebooks/           análisis de cada modelo (A1_demanda, A3_precio...)
 tests/               tests del motor y de la API
 ```
 

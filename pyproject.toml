@@ -53,7 +53,7 @@ files = ["proyecto_3_cpd", "tests"]
 plugins = ["pydantic.mypy"]
 
 [[tool.mypy.overrides]]
-module = ["pyarrow", "pyarrow.*", "geopandas", "shapely", "shapely.*", "statsmodels.*"]
+module = ["pyarrow", "pyarrow.*", "geopandas", "shapely", "shapely.*", "statsmodels.*", "sklearn.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
@@ -62,7 +62,10 @@ addopts = "-ra"
 
 [dependency-groups]
 dev = [
+    "ipykernel>=7.4.0",
     "mypy>=2.4.1",
+    "nbclient>=0.11.0",
+    "nbformat>=5.11.1",
     "pandas-stubs>=3.1.2.261202",
     "pre-commit>=4.7.0",
     "pytest>=9.2.0",

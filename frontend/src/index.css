@@ -301,6 +301,8 @@ select:focus, .campo input:focus, .buscador input:focus { border-color: var(--ac
 .kpis-grandes { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin: 0 0 18px; }
 .kpis-grandes > div { padding: 14px 16px; }
 .kpis-grandes b { font-size: 22px; }
+.kpis-grandes small { display: block; margin-top: 3px; font-size: 11px; color: var(--texto-3); }
+.subtitulo { font-size: 14px; font-weight: 600; margin: 22px 0 6px; }
 .bien { color: var(--bien); }
 .mal { color: var(--mal); }
 .aviso { color: var(--aviso); font-size: 12.5px; line-height: 1.5; }

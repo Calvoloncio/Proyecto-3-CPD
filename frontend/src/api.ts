@@ -204,13 +204,22 @@ export interface PrevisionDemanda {
     mae_modelo: number
     mae_ingenuo: number
   }
+  // Solo si viene del modelo A1 (varios modelos comparados por comunidad)
+  fuente?: 'A1'
+  comparativa?: {
+    anios_seleccion: [number, number]
+    anio_test: number
+    ganador: string
+    mape_por_modelo: Record<string, number>
+    nombres: Record<string, string>
+  }
   resumen: {
     ultimo_anio: number
     demanda_ultimo_anio_gwh: number
     demanda_final_gwh: number
     anio_final: number
     crecimiento_anual_pct: number
-    aic: number
+    aic: number | null
   }
 }
 
@@ -224,6 +233,18 @@ export interface PrevisionPrecio {
     mae_ingenuo: number
   }
   resumen: { precio_medio_ultimo_anio: number; precio_medio_proximo_anio: number; aic: number }
+}
+
+export interface EscenariosPrecio {
+  modelo: string
+  metodo: string
+  historico: Record<string, number>
+  escenarios: { anio: number[]; bajo: number[]; medio: number[]; alto: number[]; media: number[] }
+  periodo_completo: { anios: string; bajo_p10: number; medio_p50: number; alto_p90: number }
+  backtest: {
+    resumen: Record<string, { n_cortes: number; mae_eur_mwh: Record<string, number>; cobertura_p10_p90_pct: number }>
+    cortes: { anio: number; real: number; p10: number; p50: number; p90: number; ingenuo: number; dentro: boolean }[]
+  }
 }
 
 async function pedir<T>(url: string, cuerpo?: unknown): Promise<T> {
@@ -302,6 +323,7 @@ export const api = {
   previsionDemanda: (ccaa: string) =>
     pedir<PrevisionDemanda>(`/api/previsiones/demanda?ccaa=${encodeURIComponent(ccaa)}`),
   previsionPrecio: () => pedir<PrevisionPrecio>('/api/previsiones/precio'),
+  escenariosPrecio: () => pedir<EscenariosPrecio>('/api/previsiones/precio-escenarios'),
   catalogo: () =>
     pedir<{
       oro: Record<string, { archivo?: string; descripcion?: string; filas?: number; columnas?: Record<string, string> }>
