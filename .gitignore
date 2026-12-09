@@ -18,3 +18,8 @@ coverage.xml
 # Keep the data directory, but never commit its contents.
 data/*
 !data/.gitkeep
+
+# Entregas de los modelos (se comparten por git; el resto de data/ sigue ignorado)
+!data/gold/
+data/gold/*
+!data/gold/modelos/

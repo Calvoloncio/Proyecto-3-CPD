@@ -5,6 +5,7 @@ import { api, DIMENSIONES, fmt } from '../api'
 import type { PrevisionDemanda, PrevisionPrecio, ResultadosModelos } from '../api'
 import RevisionModelos from '../componentes/RevisionModelos'
 import { COLOR_DIMENSION } from '../componentes/color'
+import EntregasModelos from '../componentes/EntregasModelos'
 import { useIdioma, useTraducciones } from '../idioma'
 
 const TT = { background: '#0f172a', border: '1px solid #1e293b', borderRadius: 8 }
@@ -211,6 +212,7 @@ export default function DatosModelos() {
       <h2 className="titulo-seccion">{t('Revisión de modelos entrenados', 'Trained model review')}</h2>
       <RevisionModelos r={entrenados} />
 
+      <EntregasModelos />
       <section className="tarjeta">
         <h2>{t('Variables de la puntuación', 'Score variables')}</h2>
         <div className="variables">
