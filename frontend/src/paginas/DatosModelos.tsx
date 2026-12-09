@@ -4,6 +4,7 @@ import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxi
 import { api, DIMENSIONES, fmt, NOMBRE_DIMENSION } from '../api'
 import type { PrevisionDemanda, PrevisionPrecio } from '../api'
 import { COLOR_DIMENSION } from '../componentes/color'
+import EntregasModelos from '../componentes/EntregasModelos'
 
 const TT = { background: '#0f172a', border: '1px solid #1e293b', borderRadius: 8 }
 
@@ -159,7 +160,7 @@ export default function DatosModelos() {
           </article>
         ))}
       </div>
-
+      <EntregasModelos />
       <section className="tarjeta">
         <h2>Variables de la puntuación</h2>
         <div className="variables">

@@ -1,0 +1,87 @@
+{
+  "id": "C1",
+  "fecha_entrenamiento": "2026-12-06T23:35:31",
+  "semilla": 42,
+  "reparto": "60/20/20",
+  "nombre": "Imputación del alquiler municipal",
+  "filtro_web": [
+    "presupuesto",
+    "viviendas disponibles"
+  ],
+  "objetivo": "log(alquiler_eur_m2_mediana_colectiva), último año con dato",
+  "tipo_validacion": "60/20/20 por provincia (split_grupos_60_20_20)",
+  "n": {
+    "train": 1564,
+    "val": 526,
+    "test": 526,
+    "imputados": 5515
+  },
+  "variables": [
+    "lat",
+    "lon",
+    "elevacion_m",
+    "poblacion",
+    "densidad_hab_km2",
+    "var_poblacion_10a_pct",
+    "edad_media",
+    "pct_65_o_mas",
+    "tamano_medio_hogar",
+    "pct_estudios_superiores",
+    "renta_neta_media_persona",
+    "renta_mediana_unidad_consumo",
+    "paro_por_100_hab",
+    "pct_ocupados_industria",
+    "pct_ocupados_servicios",
+    "dist_aeropuerto_km",
+    "dist_puerto_km",
+    "temp_media_corr_c_normal",
+    "log_alq_provincial"
+  ],
+  "linea_base": {
+    "nombre": "mediana provincial (sin el propio municipio)",
+    "val": {
+      "n": 526,
+      "mae": 1.1098,
+      "rmse": 1.4184,
+      "r2": 0.5156,
+      "mape_pct": 20.8597
+    },
+    "test": {
+      "n": 526,
+      "mae": 0.8527,
+      "rmse": 1.1251,
+      "r2": 0.2248,
+      "mape_pct": 19.6276
+    }
+  },
+  "modelo": {
+    "nombre": "HistGB prof=3 lr=0.1",
+    "val": {
+      "n": 526,
+      "mae": 0.7034,
+      "rmse": 0.9621,
+      "r2": 0.7771,
+      "mape_pct": 12.8826
+    },
+    "test": {
+      "n": 526,
+      "mae": 0.5835,
+      "rmse": 0.7781,
+      "r2": 0.6292,
+      "mape_pct": 12.9909
+    },
+    "sd_error_log_test": 0.16905826011194408
+  },
+  "ablacion_sin_alquiler_provincial_val": {
+    "n": 526,
+    "mae": 0.8699,
+    "rmse": 1.1705,
+    "r2": 0.6702,
+    "mape_pct": 15.6191
+  },
+  "notas": [
+    "Alquiler provincial calculado sin el propio municipio (leave-one-out).",
+    "El modelo final se reentrena con todos los municipios con dato real.",
+    "Falta 'distancia a la capital' (no está en Oro)."
+  ]
+}
