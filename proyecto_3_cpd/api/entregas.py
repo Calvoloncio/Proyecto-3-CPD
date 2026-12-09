@@ -67,7 +67,14 @@ def escenarios_precio() -> dict[str, Any]:
     if not fichero.exists():
         raise _falta("A3", "A3_precio_luz_escenarios.ipynb")
     esc = pd.read_parquet(fichero).sort_values("anio")
-    spot = datos.tabla_plata("03_energia/precio_spot_mensual")
+    try:
+        spot = datos.tabla_plata("03_energia/precio_spot_mensual")
+    except datos.DatosNoEncontrados as exc:
+        raise HTTPException(
+            404,
+            "Falta data/silver/03_energia/precio_spot_mensual.parquet. "
+            "Ejecuta python -m etl.build_gold.",
+        ) from exc
     spot["anio"] = pd.to_datetime(spot["fecha"]).dt.year
     hist = spot.groupby("anio")["precio_medio_eur_mwh"].mean().round(2)
     return {

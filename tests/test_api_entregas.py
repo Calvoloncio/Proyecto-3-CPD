@@ -5,6 +5,7 @@ Usan una app mínima con solo este router, así no dependen de main.py.
 
 from pathlib import Path
 
+import pandas as pd
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -21,6 +22,13 @@ hay_entregas = (
 ).exists() and (datos.GOLD_DIR / "modelos" / "A3" / "predicciones.parquet").exists()
 necesita_entregas = pytest.mark.skipif(
     not hay_entregas, reason="faltan las entregas C1 y A3"
+)
+hay_historico_precio = (
+    datos.SILVER_DIR / "03_energia" / "precio_spot_mensual.parquet"
+).exists()
+necesita_historico_precio = pytest.mark.skipif(
+    not hay_entregas or not hay_historico_precio,
+    reason="faltan las entregas C1/A3 o el histórico de precio",
 )
 
 
@@ -49,7 +57,7 @@ def test_resumen_de_entregas() -> None:
     assert c1["modelo"]["test"]["mae"] < c1["linea_base"]["test"]["mae"]
 
 
-@necesita_entregas
+@necesita_historico_precio
 def test_escenarios_ordenados_y_coherentes() -> None:
     d = cliente.get("/api/modelos/A3/escenarios").json()
     e = d["escenarios"]
@@ -79,3 +87,25 @@ def test_metricas_incompletas_no_rompen_la_pagina(
     assert (
         m["id"] == "Z9" and m["modelo"]["test"] == {} and m["linea_base"]["test"] == {}
     )
+
+
+def test_escenarios_sin_historico_devuelve_404(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    carpeta = tmp_path / "modelos" / "A3"
+    carpeta.mkdir(parents=True)
+    pd.DataFrame(
+        {
+            "anio": [2026],
+            "precio_luz_eur_mwh_p10": [30.0],
+            "precio_luz_eur_mwh_p50": [50.0],
+            "precio_luz_eur_mwh_p90": [80.0],
+        }
+    ).to_parquet(carpeta / "predicciones.parquet")
+    monkeypatch.setattr(entregas, "_carpeta", lambda: tmp_path / "modelos")
+    monkeypatch.setattr(datos, "SILVER_DIR", tmp_path / "silver")
+
+    r = cliente.get("/api/modelos/A3/escenarios")
+
+    assert r.status_code == 404
+    assert "precio_spot_mensual.parquet" in r.json()["detail"]
