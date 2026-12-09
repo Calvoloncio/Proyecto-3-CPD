@@ -1,17 +1,20 @@
 // Página principal: mapa a pantalla completa con paneles flotantes.
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { fmt } from '../api'
 import { useEstado } from '../estado'
+import { useIdioma } from '../idioma'
 import Mapa, { CAPAS_PUNTOS } from '../componentes/Mapa'
-import { GRADIENTE_CSS, rgb } from '../componentes/color'
+import { GRADIENTE_CSS, GRIS_DESCARTADO, rgb } from '../componentes/color'
 import { PanelEscenario, PanelFiltros, ParametrosCPD, Seccion, SelectorTipo } from '../componentes/Controles'
 import { Buscador, PanelFicha, Ranking } from '../componentes/Resultados'
 
 export default function Explorador() {
   const { evaluacion, seleccionado, cargando, filtros } = useEstado()
+  const { t } = useIdioma()
   const [capas, setCapas] = useState<string[]>([])
   const [modo3d, setModo3d] = useState(false)
   const [panelAbierto, setPanelAbierto] = useState(true)
+  const [derAbierto, setDerAbierto] = useState(true)
   const nFiltros = [
     filtros.presupuesto_max_eur,
     filtros.retorno_max_anios,
@@ -23,57 +26,85 @@ export default function Explorador() {
     filtros.poblacion_min,
   ].filter((v) => v != null).length + (filtros.ccaa.length || filtros.provincias.length ? 1 : 0)
 
+  // Al elegir un municipio (en el mapa o el buscador) se vuelve a abrir su ficha
+  useEffect(() => {
+    if (seleccionado) setDerAbierto(true)
+  }, [seleccionado])
+
   const alternar = (c: string) => setCapas((p) => (p.includes(c) ? p.filter((x) => x !== c) : [...p, c]))
 
   return (
-    <div className="explorador">
-      <Mapa capasActivas={capas} modo3d={modo3d} />
+    <div className={`explorador ${panelAbierto ? '' : 'izq-plegado'} ${derAbierto ? '' : 'der-plegado'}`}>
+      <Mapa capasActivas={capas} modo3d={modo3d} margenIzq={panelAbierto ? 380 : 40} margenDer={derAbierto ? 420 : 60} />
 
       <aside className={`panel panel-izq ${panelAbierto ? '' : 'plegado'}`}>
-        <button className="plegar" onClick={() => setPanelAbierto(!panelAbierto)} title="Plegar panel">
+        <button
+          className="plegar"
+          onClick={() => setPanelAbierto(!panelAbierto)}
+          title={panelAbierto ? t('Ocultar panel', 'Hide panel') : t('Mostrar panel', 'Show panel')}
+          aria-expanded={panelAbierto}
+        >
           {panelAbierto ? '‹' : '›'}
         </button>
         <div className="panel-scroll">
-          <h3 className="titulo-panel">Tipo de centro de datos</h3>
+          <h3 className="titulo-panel">{t('Tipo de centro de datos', 'Data centre type')}</h3>
           <SelectorTipo />
-          <Seccion titulo="Parámetros del CPD">
+          <Seccion titulo={t('Parámetros del CPD', 'Data centre parameters')}>
             <ParametrosCPD />
           </Seccion>
-          <Seccion titulo="Filtros" abierta={false} extra={nFiltros > 0 ? <span className="chip">{nFiltros}</span> : null}>
+          <Seccion
+            titulo={t('Filtros', 'Filters')}
+            abierta={false}
+            extra={nFiltros > 0 ? <span className="chip">{nFiltros}</span> : null}
+          >
             <PanelFiltros />
           </Seccion>
-          <Seccion titulo="Escenario futuro" abierta={false}>
+          <Seccion titulo={t('Escenario futuro', 'Future scenario')} abierta={false}>
             <PanelEscenario />
           </Seccion>
         </div>
       </aside>
 
-      <aside className="panel panel-der">
+      <aside className={`panel panel-der ${derAbierto ? '' : 'plegado'}`}>
+        <button
+          className="plegar plegar-der"
+          onClick={() => setDerAbierto(!derAbierto)}
+          title={derAbierto ? t('Ocultar ranking', 'Hide ranking') : t('Mostrar ranking', 'Show ranking')}
+          aria-expanded={derAbierto}
+        >
+          {derAbierto ? '›' : '‹'}
+        </button>
         <Buscador />
         <div className="panel-scroll">{seleccionado ? <PanelFicha /> : <Ranking />}</div>
       </aside>
 
       <div className="leyenda">
         <div className="leyenda-titulo">
-          Puntuación de viabilidad {cargando && <span className="punto-carga" />}
+          {t('Puntuación de viabilidad', 'Viability score')} {cargando && <span className="punto-carga" />}
         </div>
         <div className="leyenda-barra" style={{ background: GRADIENTE_CSS }} />
         <div className="leyenda-escala">
-          <span>peor</span>
-          <span>media {fmt.n(evaluacion?.resumen.puntuacion_media, 1)}</span>
-          <span>mejor</span>
+          <span>{t('peor', 'worse')}</span>
+          <span>{t('media', 'mean')} {fmt.n(evaluacion?.resumen.puntuacion_media, 1)}</span>
+          <span>{t('mejor', 'better')}</span>
         </div>
+        {evaluacion?.resumen.modo === 'cumplen' && evaluacion.resumen.cumplen_todo < evaluacion.resumen.evaluados && (
+          <div className="leyenda-descartado">
+            <span className="muestra" style={{ background: `rgba(${GRIS_DESCARTADO.slice(0, 3).join(',')}, 0.85)` }} />
+            {t('No cumple los filtros', "Doesn't meet the filters")}
+          </div>
+        )}
         <div className="leyenda-capas">
           {CAPAS_PUNTOS.map((c) => (
             <button key={c.nombre} className={capas.includes(c.nombre) ? 'activo' : ''} onClick={() => alternar(c.nombre)}>
               <i style={{ background: rgb(c.color) }} />
-              {c.titulo}
+              {t(c.titulo, c.tituloEn)}
             </button>
           ))}
         </div>
         <label className="interruptor">
           <input type="checkbox" checked={modo3d} onChange={(e) => setModo3d(e.target.checked)} />
-          <span>Vista 3D: columnas del top 25</span>
+          <span>{t('Vista 3D: columnas del top 25', '3D view: top 25 columns')}</span>
         </label>
       </div>
     </div>

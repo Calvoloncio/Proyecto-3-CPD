@@ -36,3 +36,7 @@ export const COLOR_DIMENSION: Record<string, string> = {
   logistica: '#34d399',
   coste: '#f472b6',
 }
+
+// Municipios/provincias que no pasan los filtros: gris neutro y opaco, para que no
+// se confunda con un hueco del mapa (fondo negro) ni con una nota baja (morado)
+export const GRIS_DESCARTADO: [number, number, number, number] = [124, 130, 142, 215]

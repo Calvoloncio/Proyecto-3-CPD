@@ -1,5 +1,5 @@
 // Simulador económico de un CPD en un municipio: KPIs, caja, sensibilidad y tipos.
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import {
   Bar,
@@ -17,6 +17,7 @@ import {
 import { api, fmt } from '../api'
 import type { Ficha } from '../api'
 import { useEstado } from '../estado'
+import { useIdioma, useTraducciones } from '../idioma'
 import { PanelEscenario, ParametrosCPD, Seccion, SelectorTipo } from '../componentes/Controles'
 import { Anillo, BarraReparto, Buscador, Contador } from '../componentes/Resultados'
 
@@ -35,6 +36,8 @@ export default function Simulador() {
   const [params] = useSearchParams()
   const [sens, setSens] = useState<Sensibilidad[] | null>(null)
   const [porTipo, setPorTipo] = useState<Ficha[] | null>(null)
+  const { t } = useIdioma()
+  const tr = useTraducciones()
 
   useEffect(() => {
     const m = params.get('municipio')
@@ -48,12 +51,12 @@ export default function Simulador() {
     if (!seleccionado || !ficha) return
     const p = ficha.perfil
     const casos: [string, Partial<typeof cambios>, Partial<typeof escenario>, Partial<typeof cambios>, Partial<typeof escenario>, string, string][] = [
-      ['Precio de la luz', {}, { factor_precio_luz: escenario.factor_precio_luz * 0.8 }, {}, { factor_precio_luz: escenario.factor_precio_luz * 1.2 }, '−20 %', '+20 %'],
-      ['Precio de venta', { ingreso_eur_kw_mes: p.ingreso_eur_kw_mes * 0.8 }, {}, { ingreso_eur_kw_mes: p.ingreso_eur_kw_mes * 1.2 }, {}, '−20 %', '+20 %'],
-      ['Ocupación', { ocupacion: p.ocupacion * 0.8 }, {}, { ocupacion: Math.min(1, p.ocupacion * 1.2) }, {}, '−20 %', '+20 %'],
-      ['CAPEX por MW', { capex_meur_por_mw: p.capex_meur_por_mw * 1.2 }, {}, { capex_meur_por_mw: p.capex_meur_por_mw * 0.8 }, {}, '+20 %', '−20 %'],
-      ['Clima (+2 °C)', {}, { incremento_temp_c: escenario.incremento_temp_c + 2 }, {}, {}, '+2 °C', 'actual'],
-      ['Vida útil', { vida_util_anios: Math.max(5, p.vida_util_anios - 5) }, {}, { vida_util_anios: p.vida_util_anios + 5 }, {}, '−5 años', '+5 años'],
+      ['luz', {}, { factor_precio_luz: escenario.factor_precio_luz * 0.8 }, {}, { factor_precio_luz: escenario.factor_precio_luz * 1.2 }, '−20 %', '+20 %'],
+      ['venta', { ingreso_eur_kw_mes: p.ingreso_eur_kw_mes * 0.8 }, {}, { ingreso_eur_kw_mes: p.ingreso_eur_kw_mes * 1.2 }, {}, '−20 %', '+20 %'],
+      ['ocupacion', { ocupacion: p.ocupacion * 0.8 }, {}, { ocupacion: Math.min(1, p.ocupacion * 1.2) }, {}, '−20 %', '+20 %'],
+      ['capex', { capex_meur_por_mw: p.capex_meur_por_mw * 1.2 }, {}, { capex_meur_por_mw: p.capex_meur_por_mw * 0.8 }, {}, '+20 %', '−20 %'],
+      ['clima', {}, { incremento_temp_c: escenario.incremento_temp_c + 2 }, {}, {}, '+2 °C', 'actual'],
+      ['vida', { vida_util_anios: Math.max(5, p.vida_util_anios - 5) }, {}, { vida_util_anios: p.vida_util_anios + 5 }, {}, '−5', '+5'],
     ]
     let vivo = true
     Promise.all(
@@ -78,6 +81,21 @@ export default function Simulador() {
     }
   }, [ficha, seleccionado, tipo, cambios, escenario])
 
+  // Nombres de las variables y de los extremos en el idioma elegido
+  const sensTraducida = useMemo(() => {
+    const nombre: Record<string, string> = {
+      luz: t('Precio de la luz', 'Electricity price'),
+      venta: t('Precio de venta', 'Selling price'),
+      ocupacion: t('Ocupación', 'Occupancy'),
+      capex: t('CAPEX por MW', 'CAPEX per MW'),
+      clima: t('Clima (+2 °C)', 'Climate (+2 °C)'),
+      vida: t('Vida útil', 'Lifetime'),
+    }
+    const extremo = (e: string) =>
+      e === 'actual' ? t('actual', 'current') : e === '−5' || e === '+5' ? `${e} ${t('años', 'years')}` : e
+    return sens?.map((s) => ({ ...s, variable: nombre[s.variable] ?? s.variable, etiquetaBajo: extremo(s.etiquetaBajo), etiquetaAlto: extremo(s.etiquetaAlto) })) ?? null
+  }, [sens, t])
+
   // El mismo municipio con cada tipo de CPD
   useEffect(() => {
     if (!seleccionado || !tipos) return
@@ -89,14 +107,14 @@ export default function Simulador() {
     <div className="pagina simulador">
       <aside className="panel panel-fijo">
         <div className="panel-scroll">
-          <h3 className="titulo-panel">Municipio</h3>
+          <h3 className="titulo-panel">{t('Municipio', 'Municipality')}</h3>
           <Buscador />
-          <h3 className="titulo-panel">Tipo de centro de datos</h3>
+          <h3 className="titulo-panel">{t('Tipo de centro de datos', 'Data centre type')}</h3>
           <SelectorTipo />
-          <Seccion titulo="Parámetros del CPD">
+          <Seccion titulo={t('Parámetros del CPD', 'Data centre parameters')}>
             <ParametrosCPD />
           </Seccion>
-          <Seccion titulo="Escenario futuro">
+          <Seccion titulo={t('Escenario futuro', 'Future scenario')}>
             <PanelEscenario />
           </Seccion>
         </div>
@@ -111,51 +129,61 @@ export default function Simulador() {
               <Anillo nota={ficha.puntuacion} tam={84} />
               <div>
                 <h1>
-                  {ficha.perfil.nombre} en {ficha.municipio.mun_name}
+                  {tr.tipoNombre(ficha.perfil)} {t('en', 'in')} {ficha.municipio.mun_name}
                 </h1>
                 <p>
-                  {ficha.municipio.prov_name} · {fmt.n(ficha.perfil.potencia_ti_mw, 1)} MW TI · Tier {ficha.perfil.tier} · refrigeración{' '}
-                  {ficha.perfil.refrigeracion} · {fmt.n(ficha.perfil.n_racks)} racks
+                  {ficha.municipio.prov_name} · {fmt.n(ficha.perfil.potencia_ti_mw, 1)} {t('MW TI', 'MW IT')} · Tier {ficha.perfil.tier} ·{' '}
+                  {t('refrigeración', 'cooling')} {tr.refrigeracion(ficha.perfil.refrigeracion)} · {fmt.n(ficha.perfil.n_racks)} racks
                 </p>
               </div>
             </header>
 
             <div className="kpis kpis-grandes">
-              <div><span>Inversión inicial</span><b><Contador valor={c.capex_eur} formato={fmt.eur} /></b></div>
-              <div><span>Gasto mensual</span><b><Contador valor={c.opex_anual_eur / 12} formato={fmt.eur} /></b></div>
-              <div><span>Retorno de la inversión</span><b>{fmt.anios(c.retorno_anios)}</b></div>
-              <div><span>VAN a {ficha.perfil.vida_util_anios} años</span><b className={c.van_eur >= 0 ? 'bien' : 'mal'}><Contador valor={c.van_eur} formato={fmt.eur} /></b></div>
-              <div><span>TIR</span><b>{c.tir == null ? '—' : fmt.pct(c.tir * 100, 1)}</b></div>
+              <div><span>{t('Inversión inicial', 'Initial investment')}</span><b><Contador valor={c.capex_eur} formato={fmt.eur} /></b></div>
+              <div><span>{t('Gasto mensual', 'Monthly cost')}</span><b><Contador valor={c.opex_anual_eur / 12} formato={fmt.eur} /></b></div>
+              <div><span>{t('Retorno de la inversión', 'Payback period')}</span><b>{fmt.anios(c.retorno_anios)}</b></div>
+              <div><span>{t('VAN a', 'NPV over')} {ficha.perfil.vida_util_anios} {t('años', 'years')}</span><b className={c.van_eur >= 0 ? 'bien' : 'mal'}><Contador valor={c.van_eur} formato={fmt.eur} /></b></div>
+              <div><span>{t('TIR', 'IRR')}</span><b>{c.tir == null ? '—' : fmt.pct(c.tir * 100, 1)}</b></div>
               <div><span>PUE</span><b><Contador valor={c.pue} formato={(v) => fmt.n(v, 3)} /></b></div>
             </div>
 
             <div className="rejilla-2">
               <section className="tarjeta">
-                <h3>Flujo de caja</h3>
-                <p className="ayuda">Barras: caja de cada año. Línea: acumulado. El retorno llega cuando la línea cruza el cero.</p>
+                <h3>{t('Flujo de caja', 'Cash flow')}</h3>
+                <p className="ayuda">
+                  {t(
+                    'Barras: caja de cada año. Línea: acumulado. El retorno llega cuando la línea cruza el cero.',
+                    'Bars: cash in each year. Line: cumulative. Payback is reached when the line crosses zero.',
+                  )}
+                </p>
                 <ResponsiveContainer width="100%" height={260}>
                   <ComposedChart data={c.flujos}>
                     <CartesianGrid stroke="rgba(255,255,255,.06)" vertical={false} />
                     <XAxis dataKey="anio" tick={{ fill: '#64748b', fontSize: 11 }} />
                     <YAxis tickFormatter={(v) => fmt.eur(v)} tick={{ fill: '#64748b', fontSize: 11 }} width={70} />
-                    <Tooltip contentStyle={TT} formatter={(v) => fmt.eur(Number(v))} labelFormatter={(l) => `Año ${l}`} />
+                    <Tooltip contentStyle={TT} formatter={(v) => fmt.eur(Number(v))} labelFormatter={(l) => `${t('Año', 'Year')} ${l}`} />
                     <ReferenceLine y={0} stroke="#94a3b8" />
-                    <Bar dataKey="flujo" name="Caja del año">
+                    <Bar dataKey="flujo" name={t('Caja del año', 'Cash in the year')}>
                       {c.flujos.map((f) => (
                         <Cell key={f.anio} fill={f.flujo < 0 ? '#f87171' : '#334155'} />
                       ))}
                     </Bar>
-                    <Line dataKey="acumulado" name="Acumulado" stroke="#2dd4bf" strokeWidth={2.5} dot={false} />
+                    <Line dataKey="acumulado" name={t('Acumulado', 'Cumulative')} stroke="#2dd4bf" strokeWidth={2.5} dot={false} />
                   </ComposedChart>
                 </ResponsiveContainer>
               </section>
 
               <section className="tarjeta">
-                <h3>Sensibilidad del VAN</h3>
-                <p className="ayuda">Cuánto cambia el VAN si cada variable empeora o mejora. Las de arriba son las que más riesgo meten.</p>
-                {sens ? (
+                <h3>{t('Sensibilidad del VAN', 'NPV sensitivity')}</h3>
+                <p className="ayuda">
+                  {t(
+                    'Cuánto cambia el VAN si cada variable empeora o mejora. Las de arriba son las que más riesgo meten.',
+                    'How much the NPV changes if each variable gets worse or better. Those at the top add the most risk.',
+                  )}
+                </p>
+                {sensTraducida ? (
                   <ResponsiveContainer width="100%" height={260}>
-                    <BarChart data={sens} layout="vertical" stackOffset="sign" margin={{ left: 20 }}>
+                    <BarChart data={sensTraducida} layout="vertical" stackOffset="sign" margin={{ left: 20 }}>
                       <CartesianGrid stroke="rgba(255,255,255,.06)" horizontal={false} />
                       <XAxis type="number" tickFormatter={(v) => fmt.eur(v)} tick={{ fill: '#64748b', fontSize: 11 }} />
                       <YAxis type="category" dataKey="variable" tick={{ fill: '#cbd5e1', fontSize: 12 }} width={110} />
@@ -177,27 +205,30 @@ export default function Simulador() {
               </section>
 
               <section className="tarjeta">
-                <h3>Gasto anual</h3>
+                <h3>{t('Gasto anual', 'Annual cost')}</h3>
                 <BarraReparto partes={c.opex_desglose} />
                 <div className="kpis">
-                  <div><span>Electricidad</span><b>{fmt.n(c.energia_mwh / 1000, 1)} GWh/año</b></div>
-                  <div><span>Precio</span><b>{fmt.n(c.precio_kwh * 1000, 1)} €/MWh</b></div>
-                  <div><span>Agua</span><b>{fmt.n(c.agua_m3)} m³/año</b></div>
-                  <div><span>CO₂</span><b>{fmt.n(c.co2_t)} t/año</b></div>
+                  <div><span>{t('Electricidad', 'Electricity')}</span><b>{fmt.n(c.energia_mwh / 1000, 1)} {t('GWh/año', 'GWh/yr')}</b></div>
+                  <div><span>{t('Precio', 'Price')}</span><b>{fmt.n(c.precio_kwh * 1000, 1)} €/MWh</b></div>
+                  <div><span>{t('Agua', 'Water')}</span><b>{fmt.n(c.agua_m3)} {t('m³/año', 'm³/yr')}</b></div>
+                  <div><span>CO₂</span><b>{fmt.n(c.co2_t)} {t('t/año', 't/yr')}</b></div>
                 </div>
               </section>
 
               <section className="tarjeta">
-                <h3>¿Qué tipo de CPD encaja mejor aquí?</h3>
+                <h3>{t('¿Qué tipo de CPD encaja mejor aquí?', 'Which data centre type fits best here?')}</h3>
                 {porTipo ? (
                   <table className="tabla">
                     <thead>
-                      <tr><th>Tipo</th><th>Nota</th><th>CAPEX</th><th>Retorno</th><th>VAN</th><th>Red</th></tr>
+                      <tr>
+                        <th>{t('Tipo', 'Type')}</th><th>{t('Nota', 'Score')}</th><th>CAPEX</th><th>{t('Retorno', 'Payback')}</th>
+                        <th>{t('VAN', 'NPV')}</th><th>{t('Red', 'Grid')}</th>
+                      </tr>
                     </thead>
                     <tbody>
                       {porTipo.map((f) => (
                         <tr key={f.perfil.clave} className={f.perfil.clave === tipo ? 'activo' : ''}>
-                          <td>{f.perfil.nombre}</td>
+                          <td>{tr.tipoNombre(f.perfil)}</td>
                           <td><b>{fmt.n(f.puntuacion, 1)}</b></td>
                           <td>{fmt.eur(f.costes.capex_eur)}</td>
                           <td>{fmt.anios(f.costes.retorno_anios)}</td>
@@ -212,7 +243,12 @@ export default function Simulador() {
                 ) : (
                   <div className="esqueleto" style={{ height: 200 }} />
                 )}
-                <p className="ayuda">«Red» = parte de la capacidad eléctrica libre a 50 km que usaría. Más de 100 % = no cabe.</p>
+                <p className="ayuda">
+                  {t(
+                    '«Red» = parte de la capacidad eléctrica libre a 50 km que usaría. Más de 100 % = no cabe.',
+                    '“Grid” = share of the free grid capacity within 50 km it would use. Over 100 % = it does not fit.',
+                  )}
+                </p>
               </section>
             </div>
           </>
