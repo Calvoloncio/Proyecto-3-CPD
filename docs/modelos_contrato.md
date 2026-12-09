@@ -42,6 +42,7 @@ comprueba el contrato y lanza un error claro si algo falla (mun_code mal, column
 | D2 | `prob_sismo_m5_30a` (0-1) | riesgo |
 | D3 | `trabajadores_30min`, `trabajadores_60min` | de dónde vienen los trabajadores |
 | D6 | `van_p10`, `van_p50`, `van_p90`, `prob_van_positivo`, `anios_retorno` | riesgo |
+| E1 | `prob_cpd_pu` (0-1, parecido con los municipios donde ya hay CPD) | contraste de la nota de viabilidad |
 
 Se pueden añadir columnas extra (p. ej. C1 entrega `alquiler_error_log_sd` para el Montecarlo), con nombre que no choque con otro modelo.
 Para un modelo que no esté en la tabla, **añadirlo a `CONTRATO` en `entrega.py` antes** de entregarlo.

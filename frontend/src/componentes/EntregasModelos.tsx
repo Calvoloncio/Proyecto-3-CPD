@@ -1,7 +1,7 @@
 // Modelos entregados por el grupo (data/gold/modelos): métricas reales, escenarios de A3 y alquiler de C1.
 // Componente independiente: se enchufa en la página «Modelos y datos» con una sola línea.
 import { useEffect, useMemo, useState } from 'react'
-import { Area, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { Area, Bar, BarChart, CartesianGrid, Cell, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { api, fmt } from '../api'
 
 const TT = { background: '#0f172a', border: '1px solid #1e293b', borderRadius: 8 }
@@ -10,6 +10,9 @@ interface Metricas {
   mae?: number
   r2?: number
   mape_pct?: number
+  // Modelos de clasificación (E1)
+  roc_auc?: number
+  pct_cpd_en_top_10?: number
 }
 interface Resumen {
   id: string
@@ -60,6 +63,30 @@ function Tarjeta({ m }: { m: Resumen }) {
   const base = maeBase(m.linea_base.test)
   const mae = m.modelo.test.mae
   const mejora = base && mae != null ? (1 - mae / base) * 100 : undefined
+  // Clasificación (E1): ROC-AUC en vez de MAE
+  const auc = m.modelo.test.roc_auc
+  if (auc != null) {
+    const b = m.linea_base.test as Metricas
+    return (
+      <article className="modelo entrenado">
+        <header>
+          <h3>{m.id} · {m.nombre}</h3>
+          <span className="estado entrenado">Entregado</span>
+        </header>
+        <dl>
+          <dt>Modelo</dt><dd>{m.modelo.nombre}</dd>
+          <dt>Validación</dt><dd>{m.tipo_validacion}</dd>
+          <dt>Resultado</dt>
+          <dd className="metrica-modelo">
+            ROC-AUC test {fmt.n(auc, 3)}
+            {b.roc_auc != null && ` (${m.linea_base.nombre}: ${fmt.n(b.roc_auc, 3)})`}
+            {m.modelo.test.pct_cpd_en_top_10 != null &&
+              ` · ${fmt.pct(m.modelo.test.pct_cpd_en_top_10, 0)} de los CPD en el top 10 %`}
+          </dd>
+        </dl>
+      </article>
+    )
+  }
   return (
     <article className="modelo entrenado">
       <header>
@@ -172,6 +199,127 @@ function AlquilerMunicipio() {
   )
 }
 
+interface PuResumen {
+  importancia_shap: { variable: string; etiqueta: string; media_abs: number; sentido: number }[]
+  control_tamano: {
+    poblacion_minima: number
+    municipios: number
+    positivos: number
+    roc_auc_modelo: number
+    roc_auc_poblacion: number
+  }[]
+  variables_excluidas: Record<string, string>
+}
+interface PuMunicipio {
+  prob_cpd_pu: number
+  puesto: number
+  de: number
+  n_cpd_existentes: number
+  razones: { variable: string; etiqueta: string; shap: number }[]
+}
+
+// E1 · Random Forest PU: qué variables pesan (SHAP), control por tamaño y consulta por municipio
+function PuModelo() {
+  const [r, setR] = useState<PuResumen | null>(null)
+  const [q, setQ] = useState('')
+  const [res, setRes] = useState<Awaited<ReturnType<typeof api.buscar>>['resultados']>([])
+  const [sel, setSel] = useState<{ nombre: string; prov: string } | null>(null)
+  const [mun, setMun] = useState<PuMunicipio | null>(null)
+
+  useEffect(() => {
+    obtener<PuResumen>('/api/modelos/E1/resumen').then(setR).catch(() => setR(null))
+  }, [])
+  useEffect(() => {
+    if (q.length < 2) return setRes([])
+    const t = setTimeout(() => api.buscar(q).then((x) => setRes(x.resultados)), 180)
+    return () => clearTimeout(t)
+  }, [q])
+
+  const shap = useMemo(() => (r?.importancia_shap ?? []).slice(0, 15), [r])
+  if (!r) return null
+
+  const elegir = (cod: string, nombre: string, prov: string) => {
+    setQ('')
+    setRes([])
+    setSel({ nombre, prov })
+    obtener<PuMunicipio>(`/api/modelos/E1/${cod}`).then(setMun).catch(() => setMun(null))
+  }
+
+  return (
+    <div className="rejilla-2">
+      <section className="tarjeta">
+        <h2>Parecido con los sitios con CPD (E1): qué pesa</h2>
+        <p className="ayuda">
+          Media del valor SHAP absoluto. Verde: un valor alto acerca a los municipios donde ya hay CPD; rojo: lo aleja.
+        </p>
+        <ResponsiveContainer width="100%" height={420}>
+          <BarChart data={shap} layout="vertical" margin={{ left: 10 }}>
+            <CartesianGrid stroke="rgba(255,255,255,.06)" horizontal={false} />
+            <XAxis type="number" tick={{ fill: '#64748b', fontSize: 11 }} />
+            <YAxis type="category" dataKey="etiqueta" tick={{ fill: '#cbd5e1', fontSize: 10 }} width={200} />
+            <Tooltip contentStyle={TT} formatter={(v) => fmt.n(Number(v), 4)} />
+            <Bar dataKey="media_abs" radius={[0, 4, 4, 0]}>
+              {shap.map((d) => (
+                <Cell key={d.variable} fill={d.sentido >= 0 ? '#34d399' : '#f87171'} />
+              ))}
+            </Bar>
+          </BarChart>
+        </ResponsiveContainer>
+      </section>
+      <section className="tarjeta">
+        <h2>E1: ¿aporta algo más que el tamaño?</h2>
+        <p className="ayuda">
+          Casi todos los CPD están en ciudades grandes, así que ordenar por población ya acierta mucho. Entre
+          municipios grandes se ve si el resto de variables ayuda.
+        </p>
+        <table className="tabla tabla-compacta">
+          <thead>
+            <tr><th>Población mínima</th><th>Municipios</th><th>Con CPD</th><th>AUC modelo</th><th>AUC población</th></tr>
+          </thead>
+          <tbody>
+            {r.control_tamano.map((f) => (
+              <tr key={f.poblacion_minima}>
+                <td>{fmt.n(f.poblacion_minima)} hab.</td>
+                <td>{fmt.n(f.municipios)}</td>
+                <td>{f.positivos}</td>
+                <td>{fmt.n(f.roc_auc_modelo, 3)}</td>
+                <td>{fmt.n(f.roc_auc_poblacion, 3)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <h3 className="sub">Variables excluidas a propósito</h3>
+        <ul className="ayuda">
+          {Object.entries(r.variables_excluidas).map(([col, motivo]) => (
+            <li key={col}><code>{col}</code>: {motivo}</li>
+          ))}
+        </ul>
+        <h3 className="sub">Consultar un municipio</h3>
+        <div className="buscador">
+          <input placeholder="Buscar municipio…" value={q} onChange={(e) => setQ(e.target.value)} />
+          {res.length > 0 && (
+            <ul>
+              {res.map((x) => (
+                <li key={x.mun_code} onClick={() => elegir(x.mun_code, x.mun_name, x.prov_name)}>
+                  <b>{x.mun_name}</b> <span>{x.prov_name}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+        {sel && mun && (
+          <p style={{ marginTop: 14 }}>
+            <b>{sel.nombre}</b> ({sel.prov}): parecido <b>{fmt.n(mun.prob_cpd_pu * 100, 1)} / 100</b>, puesto{' '}
+            {fmt.n(mun.puesto)} de {fmt.n(mun.de)} · CPD que ya hay: {mun.n_cpd_existentes}
+            <br />
+            Lo que más sube la nota: {mun.razones.filter((x) => x.shap > 0).map((x) => x.etiqueta).join(', ') || '—'}
+          </p>
+        )}
+      </section>
+    </div>
+  )
+}
+
 export default function EntregasModelos() {
   const [modelos, setModelos] = useState<Resumen[] | null>(null)
   const [esc, setEsc] = useState<Escenarios | null>(null)
@@ -208,6 +356,7 @@ export default function EntregasModelos() {
           <AlquilerMunicipio />
         </section>
       )}
+      {ids.has('E1') && <PuModelo />}
     </>
   )
 }
