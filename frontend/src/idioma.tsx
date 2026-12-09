@@ -175,6 +175,8 @@ export function useTraducciones() {
               .replace('grados-día, laborables y COVID', 'degree days, working days and COVID')
               .replace('Gradient boosting on la variación interanual', 'Gradient boosting on the year-on-year change')
               .replace('Ingenuo estacional (mismo mes del año anterior)', 'Seasonal naive (same month last year)')
+              .replace('Suma de las previsiones de las comunidades', 'Sum of the regional forecasts')
+              .replace('reconciliado', 'reconciled')
           : m,
       // La frase de un punto fuerte/débil viene en español de la API; en inglés se
       // compone con el nombre de la variable y su valor

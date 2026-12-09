@@ -212,6 +212,9 @@ export interface PrevisionDemanda {
     ganador: string
     mape_por_modelo: Record<string, number>
     nombres: Record<string, string>
+    // Error en el año de test del modelo antes de reconciliar, y método usado
+    mape_test_sin_reconciliar?: number
+    reconciliacion?: string | null
   }
   resumen: {
     ultimo_anio: number
@@ -253,12 +256,14 @@ export interface ResultadoA1 {
   test: { anio: number; mape_medio_ganadores: number; mape_medio_ingenuo: number; mejora_vs_ingenuo_pct: number }
   mape_seleccion_medio_por_modelo: Record<string, number>
   veces_ganador: Record<string, number>
+  reconciliacion?: ReconciliacionA1
   por_ccaa: Record<
     string,
     {
       modelo: string
       mape_seleccion: number
       mape_test: number
+      mape_test_reconciliado?: number
       mape_test_ingenuo: number
       mejora_vs_ingenuo_pct: number
       mape_seleccion_por_modelo: Record<string, number>
@@ -268,8 +273,26 @@ export interface ResultadoA1 {
   fecha_entrenamiento: string
 }
 
+export interface MapeReconciliacion {
+  mape_espana: number
+  mape_medio_comunidades: number
+  mape_medio_todas: number
+}
+
+export interface ReconciliacionA1 {
+  metodo: string
+  nombre: string
+  metodos: Record<string, string>
+  regla: string
+  anios_seleccion: [number, number]
+  seleccion: Record<string, MapeReconciliacion>
+  test: Record<string, MapeReconciliacion>
+  anio_final: number
+  espana_anio_final_gwh: { modelo_directo: number; suma_comunidades: number; reconciliada: number }
+}
+
 export interface ResultadoA3 {
-  modelo: string
+  modelo: { nombre: string; test: { mae: number } }
   backtest: Record<string, { n_cortes: number; mae_eur_mwh: Record<string, number>; cobertura_p10_p90_pct: number }>
   parametros: { phi: number; phi_estacional: number; sigma_residuos: number; mediana_largo_plazo_eur_mwh: number; aic: number }
   periodo_completo: { anios: string; bajo_p10: number; medio_p50: number; alto_p90: number }

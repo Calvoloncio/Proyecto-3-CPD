@@ -1,0 +1,425 @@
+{
+  "id": "A1",
+  "nombre": "Demanda eléctrica mensual por comunidad autónoma",
+  "objetivo": "demanda_mwh mensual (REE), hasta diciembre de 2035",
+  "modelos": {
+    "ingenuo": "Ingenuo estacional (mismo mes del año anterior)",
+    "ets": "ETS(A,Ad,A) sobre log(demanda)",
+    "sarima": "SARIMA(1,0,1)(0,1,1)12 sobre log(demanda)",
+    "sarimax": "SARIMAX(1,0,1)(0,1,1)12 + grados-día, laborables y COVID",
+    "gbm": "Gradient boosting sobre la variación interanual"
+  },
+  "validacion": "Backtest con origen móvil: se entrena hasta diciembre del año anterior y se predicen sus 12 meses. El modelo de cada comunidad se elige con 2022-2024 y se evalúa en 2025, que no se usa para elegir. Métrica: MAPE.",
+  "test": {
+    "anio": 2025,
+    "mape_medio_ganadores": 5.2,
+    "mape_medio_ingenuo": 5.93,
+    "mejora_vs_ingenuo_pct": 12.3
+  },
+  "filtro_web": [
+    "capacidad de red"
+  ],
+  "tipo_validacion": "Origen móvil: elegir en 2022-2024, test 2025",
+  "modelo": {
+    "nombre": "El mejor de 5 por comunidad (SARIMAX, ETS, GBM, SARIMA, ingenuo)",
+    "test": {
+      "mape_pct": 5.2
+    }
+  },
+  "linea_base": {
+    "nombre": "ingenuo estacional (mismo mes del año anterior)",
+    "test": {
+      "mape_pct": 5.93
+    }
+  },
+  "variables": {
+    "hdd": "grados-día de calefacción del mes (base 18 °C)",
+    "cdd": "grados-día de refrigeración del mes (base 21 °C)",
+    "laborables": "días de lunes a viernes del mes",
+    "covid": "confinamiento (marzo a junio de 2020)",
+    "nota": "Temperatura diaria NASA POWER ponderada por la población de cada celda. En el futuro se usa la media de cada mes en 2016-2025."
+  },
+  "mape_seleccion_medio_por_modelo": {
+    "ets": 4.15,
+    "sarimax": 4.17,
+    "sarima": 4.52,
+    "gbm": 4.82,
+    "ingenuo": 5.0
+  },
+  "veces_ganador": {
+    "sarimax": 8,
+    "ets": 8,
+    "gbm": 2,
+    "ingenuo": 1,
+    "sarima": 1
+  },
+  "por_ccaa": {
+    "España": {
+      "modelo": "sarimax",
+      "mape_seleccion": 2.59,
+      "mape_test": 1.83,
+      "mape_test_reconciliado": 2.33,
+      "mape_test_ingenuo": 3.34,
+      "mejora_vs_ingenuo_pct": 45.3,
+      "mape_seleccion_por_modelo": {
+        "ets": 2.89,
+        "gbm": 3.42,
+        "ingenuo": 3.02,
+        "sarima": 3.23,
+        "sarimax": 2.59
+      }
+    },
+    "Andalucía": {
+      "modelo": "sarimax",
+      "mape_seleccion": 2.39,
+      "mape_test": 4.89,
+      "mape_test_reconciliado": 4.89,
+      "mape_test_ingenuo": 6.66,
+      "mejora_vs_ingenuo_pct": 26.6,
+      "mape_seleccion_por_modelo": {
+        "ets": 3.4,
+        "gbm": 3.04,
+        "ingenuo": 3.64,
+        "sarima": 3.23,
+        "sarimax": 2.39
+      }
+    },
+    "Aragón": {
+      "modelo": "ets",
+      "mape_seleccion": 4.06,
+      "mape_test": 7.04,
+      "mape_test_reconciliado": 7.04,
+      "mape_test_ingenuo": 8.46,
+      "mejora_vs_ingenuo_pct": 16.8,
+      "mape_seleccion_por_modelo": {
+        "ets": 4.06,
+        "gbm": 4.55,
+        "ingenuo": 4.18,
+        "sarima": 4.35,
+        "sarimax": 4.39
+      }
+    },
+    "Canarias": {
+      "modelo": "sarimax",
+      "mape_seleccion": 2.13,
+      "mape_test": 1.65,
+      "mape_test_reconciliado": 1.65,
+      "mape_test_ingenuo": 1.83,
+      "mejora_vs_ingenuo_pct": 10.0,
+      "mape_seleccion_por_modelo": {
+        "ets": 2.61,
+        "gbm": 4.21,
+        "ingenuo": 3.86,
+        "sarima": 2.75,
+        "sarimax": 2.13
+      }
+    },
+    "Cantabria": {
+      "modelo": "ets",
+      "mape_seleccion": 6.62,
+      "mape_test": 7.24,
+      "mape_test_reconciliado": 7.24,
+      "mape_test_ingenuo": 7.95,
+      "mejora_vs_ingenuo_pct": 9.0,
+      "mape_seleccion_por_modelo": {
+        "ets": 6.62,
+        "gbm": 8.99,
+        "ingenuo": 8.53,
+        "sarima": 7.29,
+        "sarimax": 8.38
+      }
+    },
+    "Castilla y León": {
+      "modelo": "ets",
+      "mape_seleccion": 2.61,
+      "mape_test": 2.85,
+      "mape_test_reconciliado": 2.85,
+      "mape_test_ingenuo": 3.77,
+      "mejora_vs_ingenuo_pct": 24.3,
+      "mape_seleccion_por_modelo": {
+        "ets": 2.61,
+        "gbm": 2.91,
+        "ingenuo": 2.88,
+        "sarima": 4.04,
+        "sarimax": 2.92
+      }
+    },
+    "Castilla-La Mancha": {
+      "modelo": "sarimax",
+      "mape_seleccion": 3.26,
+      "mape_test": 3.52,
+      "mape_test_reconciliado": 3.52,
+      "mape_test_ingenuo": 4.4,
+      "mejora_vs_ingenuo_pct": 19.8,
+      "mape_seleccion_por_modelo": {
+        "ets": 3.44,
+        "gbm": 4.92,
+        "ingenuo": 4.71,
+        "sarima": 3.28,
+        "sarimax": 3.26
+      }
+    },
+    "Cataluña": {
+      "modelo": "gbm",
+      "mape_seleccion": 1.7,
+      "mape_test": 2.98,
+      "mape_test_reconciliado": 2.98,
+      "mape_test_ingenuo": 3.77,
+      "mejora_vs_ingenuo_pct": 20.9,
+      "mape_seleccion_por_modelo": {
+        "ets": 2.8,
+        "gbm": 1.7,
+        "ingenuo": 2.83,
+        "sarima": 2.78,
+        "sarimax": 1.74
+      }
+    },
+    "Ceuta": {
+      "modelo": "ets",
+      "mape_seleccion": 4.81,
+      "mape_test": 9.42,
+      "mape_test_reconciliado": 9.42,
+      "mape_test_ingenuo": 5.3,
+      "mejora_vs_ingenuo_pct": -77.8,
+      "mape_seleccion_por_modelo": {
+        "ets": 4.81,
+        "gbm": 6.36,
+        "ingenuo": 5.95,
+        "sarima": 5.28,
+        "sarimax": 4.98
+      }
+    },
+    "Comunidad Foral de Navarra": {
+      "modelo": "ets",
+      "mape_seleccion": 3.06,
+      "mape_test": 7.24,
+      "mape_test_reconciliado": 7.24,
+      "mape_test_ingenuo": 8.81,
+      "mejora_vs_ingenuo_pct": 17.8,
+      "mape_seleccion_por_modelo": {
+        "ets": 3.06,
+        "gbm": 4.03,
+        "ingenuo": 4.31,
+        "sarima": 4.13,
+        "sarimax": 4.19
+      }
+    },
+    "Comunidad de Madrid": {
+      "modelo": "sarimax",
+      "mape_seleccion": 2.17,
+      "mape_test": 3.96,
+      "mape_test_reconciliado": 3.96,
+      "mape_test_ingenuo": 5.3,
+      "mejora_vs_ingenuo_pct": 25.4,
+      "mape_seleccion_por_modelo": {
+        "ets": 3.54,
+        "gbm": 2.61,
+        "ingenuo": 3.77,
+        "sarima": 3.27,
+        "sarimax": 2.17
+      }
+    },
+    "Comunitat Valenciana": {
+      "modelo": "sarimax",
+      "mape_seleccion": 1.77,
+      "mape_test": 2.56,
+      "mape_test_reconciliado": 2.56,
+      "mape_test_ingenuo": 4.3,
+      "mejora_vs_ingenuo_pct": 40.3,
+      "mape_seleccion_por_modelo": {
+        "ets": 3.39,
+        "gbm": 3.08,
+        "ingenuo": 4.04,
+        "sarima": 3.13,
+        "sarimax": 1.77
+      }
+    },
+    "Extremadura": {
+      "modelo": "sarimax",
+      "mape_seleccion": 3.8,
+      "mape_test": 4.13,
+      "mape_test_reconciliado": 4.13,
+      "mape_test_ingenuo": 5.38,
+      "mejora_vs_ingenuo_pct": 23.2,
+      "mape_seleccion_por_modelo": {
+        "ets": 4.06,
+        "gbm": 4.23,
+        "ingenuo": 4.92,
+        "sarima": 4.55,
+        "sarimax": 3.8
+      }
+    },
+    "Galicia": {
+      "modelo": "ets",
+      "mape_seleccion": 9.9,
+      "mape_test": 4.93,
+      "mape_test_reconciliado": 4.93,
+      "mape_test_ingenuo": 5.97,
+      "mejora_vs_ingenuo_pct": 17.3,
+      "mape_seleccion_por_modelo": {
+        "ets": 9.9,
+        "gbm": 13.2,
+        "ingenuo": 13.45,
+        "sarima": 10.33,
+        "sarimax": 11.28
+      }
+    },
+    "Illes Balears": {
+      "modelo": "gbm",
+      "mape_seleccion": 5.34,
+      "mape_test": 3.32,
+      "mape_test_reconciliado": 3.32,
+      "mape_test_ingenuo": 4.27,
+      "mejora_vs_ingenuo_pct": 22.2,
+      "mape_seleccion_por_modelo": {
+        "ets": 7.01,
+        "gbm": 5.34,
+        "ingenuo": 6.56,
+        "sarima": 6.38,
+        "sarimax": 5.53
+      }
+    },
+    "La Rioja": {
+      "modelo": "sarimax",
+      "mape_seleccion": 2.73,
+      "mape_test": 2.2,
+      "mape_test_reconciliado": 2.2,
+      "mape_test_ingenuo": 2.81,
+      "mejora_vs_ingenuo_pct": 21.6,
+      "mape_seleccion_por_modelo": {
+        "ets": 2.75,
+        "gbm": 3.61,
+        "ingenuo": 3.96,
+        "sarima": 5.18,
+        "sarimax": 2.73
+      }
+    },
+    "Melilla": {
+      "modelo": "ingenuo",
+      "mape_seleccion": 4.9,
+      "mape_test": 6.54,
+      "mape_test_reconciliado": 6.54,
+      "mape_test_ingenuo": 6.54,
+      "mejora_vs_ingenuo_pct": 0.0,
+      "mape_seleccion_por_modelo": {
+        "ets": 5.8,
+        "gbm": 5.8,
+        "ingenuo": 4.9,
+        "sarima": 5.8,
+        "sarimax": 5.51
+      }
+    },
+    "País Vasco": {
+      "modelo": "ets",
+      "mape_seleccion": 3.16,
+      "mape_test": 7.51,
+      "mape_test_reconciliado": 7.51,
+      "mape_test_ingenuo": 8.57,
+      "mejora_vs_ingenuo_pct": 12.4,
+      "mape_seleccion_por_modelo": {
+        "ets": 3.16,
+        "gbm": 3.62,
+        "ingenuo": 3.26,
+        "sarima": 3.94,
+        "sarimax": 3.42
+      }
+    },
+    "Principado de Asturias": {
+      "modelo": "ets",
+      "mape_seleccion": 2.53,
+      "mape_test": 11.46,
+      "mape_test_reconciliado": 11.46,
+      "mape_test_ingenuo": 12.21,
+      "mejora_vs_ingenuo_pct": 6.1,
+      "mape_seleccion_por_modelo": {
+        "ets": 2.53,
+        "gbm": 4.51,
+        "ingenuo": 4.6,
+        "sarima": 3.03,
+        "sarimax": 4.78
+      }
+    },
+    "Región de Murcia": {
+      "modelo": "sarima",
+      "mape_seleccion": 3.04,
+      "mape_test": 5.34,
+      "mape_test_reconciliado": 5.34,
+      "mape_test_ingenuo": 6.39,
+      "mejora_vs_ingenuo_pct": 16.5,
+      "mape_seleccion_por_modelo": {
+        "ets": 3.38,
+        "gbm": 4.9,
+        "ingenuo": 4.62,
+        "sarima": 3.04,
+        "sarimax": 3.84
+      }
+    }
+  },
+  "reconciliacion": {
+    "metodo": "ascendente",
+    "nombre": "Ascendente (España = suma de comunidades)",
+    "metodos": {
+      "sin_reconciliar": "Sin reconciliar",
+      "ascendente": "Ascendente (España = suma de comunidades)",
+      "proporcional": "Proporcional (comunidades escaladas a España)",
+      "wls": "Mínimos cuadrados ponderados (MinT-WLS)"
+    },
+    "regla": "Se elige el método con menor MAPE medio de las 20 series (España y comunidades) en 2023-2024 y se mide en 2025. 2022 no se usa porque el método WLS necesita errores de años anteriores.",
+    "anios_seleccion": [
+      2023,
+      2024
+    ],
+    "seleccion": {
+      "sin_reconciliar": {
+        "mape_espana": 1.76,
+        "mape_medio_comunidades": 2.95,
+        "mape_medio_todas": 2.89
+      },
+      "ascendente": {
+        "mape_espana": 1.24,
+        "mape_medio_comunidades": 2.95,
+        "mape_medio_todas": 2.86
+      },
+      "proporcional": {
+        "mape_espana": 1.76,
+        "mape_medio_comunidades": 3.19,
+        "mape_medio_todas": 3.12
+      },
+      "wls": {
+        "mape_espana": 1.27,
+        "mape_medio_comunidades": 2.97,
+        "mape_medio_todas": 2.88
+      }
+    },
+    "test": {
+      "sin_reconciliar": {
+        "mape_espana": 1.83,
+        "mape_medio_comunidades": 5.2,
+        "mape_medio_todas": 5.03
+      },
+      "ascendente": {
+        "mape_espana": 2.33,
+        "mape_medio_comunidades": 5.2,
+        "mape_medio_todas": 5.06
+      },
+      "proporcional": {
+        "mape_espana": 1.83,
+        "mape_medio_comunidades": 4.93,
+        "mape_medio_todas": 4.77
+      },
+      "wls": {
+        "mape_espana": 2.27,
+        "mape_medio_comunidades": 5.2,
+        "mape_medio_todas": 5.05
+      }
+    },
+    "anio_final": 2035,
+    "espana_anio_final_gwh": {
+      "modelo_directo": 256529.0,
+      "suma_comunidades": 251832.6,
+      "reconciliada": 251832.6
+    }
+  },
+  "semilla": 42,
+  "fecha_entrenamiento": "2026-12-09"
+}

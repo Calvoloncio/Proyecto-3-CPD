@@ -191,15 +191,36 @@ def entrenar(verbose: bool = True) -> dict[str, Any]:
             "prob_mas_100": (a > 100).mean().to_numpy(),
         }
     )
+    # Nombres del contrato de entregas (docs/modelos_contrato.md)
+    esc["precio_luz_eur_mwh_p10"] = esc["bajo_p10"]
+    esc["precio_luz_eur_mwh_p50"] = esc["medio_p50"]
+    esc["precio_luz_eur_mwh_p90"] = esc["alto_p90"]
     # Media de todo el periodo de cada trayectoria (lo que importa para un VAN)
     periodo = a.mean(axis=1)
+    resumen = _resumen_bt(bt)
+    un_anio = resumen["1_año"]
 
     historico = _anual_hist(s)
     metricas = {
         "id": ID,
         "nombre": "Precio de la electricidad a largo plazo, por escenarios",
         "objetivo": f"precio spot medio anual (€/MWh), {a.columns[0]}-{ANIO_FINAL}",
-        "modelo": MODELO,
+        "modelo": {
+            "nombre": MODELO,
+            "test": {"mae": un_anio["mae_eur_mwh"]["sarima_mediana"]},
+        },
+        "linea_base": {
+            "nombre": "repetir el último año / media de los 3 últimos",
+            "test": {
+                "ultimo_anio": {"mae": un_anio["mae_eur_mwh"]["ingenuo_ultimo_anio"]},
+                "media_3_anios": {"mae": un_anio["mae_eur_mwh"]["ingenuo_media_3a"]},
+            },
+        },
+        "filtro_web": ["gasto mensual", "riesgo"],
+        "tipo_validacion": (
+            f"Origen móvil {CORTES[0]}-{CORTES[-1]}, precio medio del año siguiente"
+        ),
+        "n": {"cortes": int(un_anio["n_cortes"]), "meses_historico": int(len(s))},
         "metodo": (
             f"{N_TRAYECTORIAS:,} trayectorias simuladas con bootstrap por bloques de "
             f"{BLOQUE} meses de los residuos; escenarios = percentiles 10/50/90 del "
@@ -210,7 +231,7 @@ def entrenar(verbose: bool = True) -> dict[str, Any]:
             "diciembre y se predice el precio medio del año siguiente y del de "
             "después. Referencias: repetir el último año y media de los tres últimos."
         ),
-        "backtest": _resumen_bt(bt),
+        "backtest": resumen,
         "parametros": {k: round(v, 4) for k, v in info.items()},
         "historico_anual_eur_mwh": {
             int(_num(k)): round(_num(v), 2) for k, v in historico.items()
@@ -233,6 +254,14 @@ def entrenar(verbose: bool = True) -> dict[str, Any]:
             "Es el precio mayorista; lo que paga un CPD añade peajes, cargos e "
             "impuestos (modelo A4).",
         ],
+        "notas": [
+            "El precio mayorista es nacional: igual en todos los municipios.",
+            "por_municipio.parquet lleva los percentiles de la media 2026-2045 de "
+            "cada trayectoria (el valor que entra en un VAN a 20 años).",
+            "El A3 anterior de Javier se conserva en "
+            "data/gold/modelos/_comparar/A3_javier (entrenado con la serie de "
+            "precios antigua, que mezclaba el PVPC).",
+        ],
         "semilla": SEMILLA,
         "fecha_entrenamiento": date.today().isoformat(),
     }
@@ -240,6 +269,16 @@ def entrenar(verbose: bool = True) -> dict[str, Any]:
     destino.mkdir(parents=True, exist_ok=True)
     esc.to_parquet(destino / "predicciones.parquet", index=False)
     bt.to_parquet(destino / "backtest.parquet", index=False)
+    municipios = datos.GOLD_DIR / "municipios.parquet"
+    codigos = pd.read_parquet(municipios, columns=["mun_code"])["mun_code"]
+    pd.DataFrame(
+        {
+            "mun_code": codigos.astype(str),
+            "precio_luz_eur_mwh_p10": round(float(periodo.quantile(0.1)), 2),
+            "precio_luz_eur_mwh_p50": round(float(periodo.quantile(0.5)), 2),
+            "precio_luz_eur_mwh_p90": round(float(periodo.quantile(0.9)), 2),
+        }
+    ).to_parquet(destino / "por_municipio.parquet", index=False)
     (destino / "metricas.json").write_text(
         json.dumps(metricas, ensure_ascii=False, indent=2), encoding="utf-8"
     )

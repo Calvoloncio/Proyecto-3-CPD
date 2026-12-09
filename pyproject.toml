@@ -45,6 +45,8 @@ select = ["E", "F", "I", "UP", "B"]
 # Enums mixtos (str, Enum) e (int, Enum): pasarlos a StrEnum cambiaría su str().
 # Tier.I..IV son los niveles oficiales de redundancia de un CPD.
 "config/enums.py" = ["UP042", "E741"]
+# Notebooks de análisis: celdas cortas y exploratorias, no código de la aplicación.
+"notebooks/**" = ["E402", "E501", "E702", "F401", "B905"]
 
 [tool.mypy]
 python_version = "3.12"

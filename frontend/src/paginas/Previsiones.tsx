@@ -131,6 +131,12 @@ function TablaModelos({ d }: { d: PrevisionDemanda }) {
           `El modelo se elige con ${c.anios_seleccion[0]}–${c.anios_seleccion[1]} (cada año se predice entrenando solo con los anteriores) y su error se mide en ${c.anio_test}, un año que no se ha usado para elegir.`,
           `The model is chosen on ${c.anios_seleccion[0]}–${c.anios_seleccion[1]} (each year is forecast training only on earlier ones) and its error is measured on ${c.anio_test}, a year not used for the choice.`,
         )}
+        {c.reconciliacion &&
+          ' ' +
+            t(
+              `La previsión mostrada está reconciliada para que España sea la suma de las comunidades (${c.reconciliacion}); el error del modelo antes de reconciliar era ${fmt.pct(c.mape_test_sin_reconciliar, 2)}.`,
+              `The forecast shown is reconciled so that Spain equals the sum of the regions (${c.reconciliacion}); the model’s error before reconciling was ${fmt.pct(c.mape_test_sin_reconciliar, 2)}.`,
+            )}
       </p>
     </>
   )

@@ -22,6 +22,12 @@ predicen los 12 meses de 2022; luego hasta 2022 y se predice 2023, etc.
   el modelo mirando el mismo año con el que se evalúa.
 
 Con el ganador se hace la previsión hasta 2035 con intervalos del 80 % y del 95 %.
+
+Reconciliación: España se modela como una serie más, así que su previsión no
+coincide con la suma de las comunidades. Se prueban tres formas de hacerlas
+cuadrar (ascendente, proporcional y mínimos cuadrados ponderados); se elige con
+2023-2024 y se mide en 2025, igual que los modelos. ``prevision_mwh`` guarda la
+previsión reconciliada y ``prevision_base_mwh`` la del modelo sin ajustar.
 """
 
 from __future__ import annotations
@@ -404,6 +410,121 @@ def _intervalos_empiricos(
     return out
 
 
+# --- Reconciliación ---------------------------------------------------------
+#
+# La serie España se modela aparte, así que su previsión no coincide con la suma
+# de las comunidades. Reconciliar = ajustar las 20 previsiones para que sí sumen.
+
+METODOS_RECONCILIACION = ("sin_reconciliar", "ascendente", "proporcional", "wls")
+NOMBRES_RECONCILIACION = {
+    "sin_reconciliar": "Sin reconciliar",
+    "ascendente": "Ascendente (España = suma de comunidades)",
+    "proporcional": "Proporcional (comunidades escaladas a España)",
+    "wls": "Mínimos cuadrados ponderados (MinT-WLS)",
+}
+
+
+def reconciliar(
+    base: pd.DataFrame, metodo: str, varianzas: pd.Series | None = None
+) -> pd.DataFrame:
+    """Reconcilia previsiones de una fila por mes y una columna por serie.
+
+    ``base`` tiene la columna ``España`` y una por comunidad. Devuelve el mismo
+    formato, con España igual a la suma de las comunidades (salvo
+    ``sin_reconciliar``).
+
+    - ascendente: se descarta la previsión de España y se suman las comunidades.
+    - proporcional: cada mes, las comunidades se multiplican por el mismo
+      factor para que sumen la previsión de España.
+    - wls: mínimos cuadrados ponderados (Wickramasuriya, Athanasopoulos y
+      Hyndman, 2019) con matriz diagonal de varianzas de error: cada serie se
+      mueve más cuanto peor la predice su modelo.
+    """
+    regiones = [c for c in base.columns if c != ESPANA]
+    out = base.copy()
+    if metodo == "sin_reconciliar":
+        return out
+    if metodo == "ascendente":
+        out[ESPANA] = base[regiones].sum(axis=1)
+        return out
+    if metodo == "proporcional":
+        factor = base[ESPANA] / base[regiones].sum(axis=1)
+        out[regiones] = base[regiones].mul(factor, axis=0)
+        out[ESPANA] = out[regiones].sum(axis=1)
+        return out
+    if metodo == "wls":
+        if varianzas is None:
+            raise ValueError("wls necesita las varianzas de error de cada serie")
+        orden = [ESPANA, *regiones]
+        n = len(regiones)
+        s = np.vstack([np.ones((1, n)), np.eye(n)])  # matriz de suma (n+1 x n)
+        w_inv = np.diag(1 / varianzas.loc[orden].to_numpy(dtype=float))
+        g = np.linalg.solve(s.T @ w_inv @ s, s.T @ w_inv)  # n x (n+1)
+        y = base[orden].to_numpy(dtype=float)
+        rec = y @ g.T @ s.T
+        out = pd.DataFrame(rec, index=base.index, columns=orden)[base.columns]
+        out.columns = base.columns  # conserva el nombre del eje (``ccaa``)
+        return out
+    raise ValueError(metodo)
+
+
+def _varianzas(
+    bt: pd.DataFrame, ganadores: pd.DataFrame, anios: list[int]
+) -> pd.Series:
+    """Error cuadrático medio (MWh²) del modelo elegido de cada serie."""
+    b = bt[bt["anio_test"].isin(anios)]
+    b = b[b["modelo"] == b["ccaa"].map(ganadores["modelo"])]
+    return ((b["real"] - b["prediccion"]) ** 2).groupby(b["ccaa"]).mean()
+
+
+def evaluar_reconciliacion(bt: pd.DataFrame, ganadores: pd.DataFrame) -> pd.DataFrame:
+    """Predicciones del backtest reconciliadas con cada método.
+
+    Columnas: anio_test, metodo, ccaa, fecha, real, prediccion. Las varianzas
+    del WLS de un año salen solo de los años anteriores del backtest, así que
+    el primer año (2022) no se evalúa.
+    """
+    ganador = bt["ccaa"].map(ganadores["modelo"])
+    b = bt[bt["modelo"] == ganador]
+    filas = []
+    for anio in ANIOS_TEST[1:]:
+        ba = b[b["anio_test"] == anio]
+        base = ba.pivot(index="fecha", columns="ccaa", values="prediccion")
+        real = ba.pivot(index="fecha", columns="ccaa", values="real")
+        var = _varianzas(bt, ganadores, [a for a in ANIOS_TEST if a < anio])
+        for m in METODOS_RECONCILIACION:
+            rec = reconciliar(base, m, var)
+            largo = pd.DataFrame(
+                {
+                    "prediccion": rec.stack(),
+                    "real": real.stack(),
+                }
+            ).reset_index()
+            filas.append(largo.assign(anio_test=anio, metodo=m))
+    return pd.concat(filas, ignore_index=True)
+
+
+def _mape_reconciliacion(ev: pd.DataFrame) -> pd.DataFrame:
+    """MAPE por año, método y serie."""
+    ape = (ev["real"] - ev["prediccion"]).abs() / ev["real"] * 100
+    out = ev.assign(mape=ape).groupby(["anio_test", "metodo", "ccaa"], as_index=False)
+    return pd.DataFrame(out["mape"].mean())
+
+
+def _resumen_reconciliacion(ev: pd.DataFrame, anios: list[int]) -> dict[str, Any]:
+    e = _mape_reconciliacion(ev[ev["anio_test"].isin(anios)])
+    out: dict[str, Any] = {}
+    for m in METODOS_RECONCILIACION:
+        em = e[e["metodo"] == m]
+        reg = em[em["ccaa"] != ESPANA]
+        out[m] = {
+            "mape_espana": round(_num(em[em["ccaa"] == ESPANA]["mape"].mean()), 2),
+            "mape_medio_comunidades": round(_num(reg["mape"].mean()), 2),
+            "mape_medio_todas": round(_num(em["mape"].mean()), 2),
+        }
+    return out
+
+
 def entrenar(verbose: bool = True) -> dict[str, Any]:
     """Backtest, elección del modelo por comunidad y previsión hasta 2035."""
     bt = backtest()
@@ -444,6 +565,31 @@ def entrenar(verbose: bool = True) -> dict[str, Any]:
             print(f"  {c}: {m} (MAPE test {_num(test.loc[(c, m), 'mape']):.2f} %)")
     pred = pd.concat(filas, ignore_index=True)
 
+    # Reconciliación: método elegido con los años de selección, medido en el de test
+    ev = evaluar_reconciliacion(bt, ganadores)
+    anios_sel_rec = [a for a in ANIOS_TEST[1:] if a < ANIO_FINAL_TEST]
+    sel_rec = _resumen_reconciliacion(ev, anios_sel_rec)
+    metodo_rec = min(sel_rec, key=lambda m: sel_rec[m]["mape_medio_todas"])
+    test_rec = _resumen_reconciliacion(ev, [ANIO_FINAL_TEST])
+    mape_rec = _mape_reconciliacion(
+        ev[(ev["anio_test"] == ANIO_FINAL_TEST) & (ev["metodo"] == metodo_rec)]
+    ).set_index("ccaa")["mape"]
+    bt_rec = ev[ev["metodo"] == metodo_rec].drop(columns="metodo")
+
+    base = pred.pivot(index="fecha", columns="ccaa", values="prevision_mwh")
+    rec = reconciliar(base, metodo_rec, _varianzas(bt, ganadores, list(ANIOS_TEST)))
+    factor = pd.Series((rec / base).stack(), name="factor").reset_index()
+    pred = pred.merge(factor, on=["fecha", "ccaa"])
+    pred["prevision_base_mwh"] = pred["prevision_mwh"]
+    for col in ("prevision_mwh", "inf_80", "sup_80", "inf_95", "sup_95"):
+        pred[col] = pred[col] * pred["factor"]
+    pred = pred.drop(columns="factor")
+    anual = pred[pd.DatetimeIndex(pred["fecha"]).year == ANIO_FINAL]
+    anual_base = anual.groupby("ccaa")["prevision_base_mwh"].sum()
+    regiones_ = [c for c in comunidades() if c != ESPANA]
+    if verbose:
+        print(f"  Reconciliación: {metodo_rec}")
+
     def _ccaa(c: str) -> dict[str, Any]:
         m = str(ganadores.loc[c, "modelo"])
         t, ti = test.loc[(c, m), "mape"], test.loc[(c, "ingenuo"), "mape"]
@@ -451,6 +597,7 @@ def entrenar(verbose: bool = True) -> dict[str, Any]:
             "modelo": m,
             "mape_seleccion": round(_num(ganadores.loc[c, "mape"]), 2),
             "mape_test": round(_num(t), 2),
+            "mape_test_reconciliado": round(_num(mape_rec.loc[c]), 2),
             "mape_test_ingenuo": round(_num(ti), 2),
             "mejora_vs_ingenuo_pct": round((1 - _num(t) / _num(ti)) * 100, 1),
             "mape_seleccion_por_modelo": {
@@ -483,6 +630,21 @@ def entrenar(verbose: bool = True) -> dict[str, Any]:
                 float((1 - test_ganador / test_ingenuo) * 100), 1
             ),
         },
+        # Campos del contrato de entregas (docs/modelos_contrato.md)
+        "filtro_web": ["capacidad de red"],
+        "tipo_validacion": (
+            f"Origen móvil: elegir en {ANIOS_TEST[0]}-{ANIO_FINAL_TEST - 1}, "
+            f"test {ANIO_FINAL_TEST}"
+        ),
+        "modelo": {
+            "nombre": "El mejor de 5 por comunidad "
+            "(SARIMAX, ETS, GBM, SARIMA, ingenuo)",
+            "test": {"mape_pct": round(float(test_ganador), 2)},
+        },
+        "linea_base": {
+            "nombre": "ingenuo estacional (mismo mes del año anterior)",
+            "test": {"mape_pct": round(float(test_ingenuo), 2)},
+        },
         "variables": {
             "hdd": f"grados-día de calefacción del mes (base {BASE_HDD:g} °C)",
             "cdd": f"grados-día de refrigeración del mes (base {BASE_CDD:g} °C)",
@@ -500,6 +662,31 @@ def entrenar(verbose: bool = True) -> dict[str, Any]:
             str(k): int(v) for k, v in ganadores["modelo"].value_counts().items()
         },
         "por_ccaa": por_ccaa,
+        "reconciliacion": {
+            "metodo": metodo_rec,
+            "nombre": NOMBRES_RECONCILIACION[metodo_rec],
+            "metodos": NOMBRES_RECONCILIACION,
+            "regla": (
+                "Se elige el método con menor MAPE medio de las 20 series (España y "
+                f"comunidades) en {anios_sel_rec[0]}-{anios_sel_rec[-1]} y se mide "
+                f"en {ANIO_FINAL_TEST}. {ANIOS_TEST[0]} no se usa porque el método "
+                "WLS necesita errores de años anteriores."
+            ),
+            "anios_seleccion": [anios_sel_rec[0], anios_sel_rec[-1]],
+            "seleccion": sel_rec,
+            "test": test_rec,
+            "anio_final": ANIO_FINAL,
+            "espana_anio_final_gwh": {
+                "modelo_directo": round(_num(anual_base.loc[ESPANA]) / 1000, 1),
+                "suma_comunidades": round(
+                    _num(anual_base.loc[regiones_].sum()) / 1000, 1
+                ),
+                "reconciliada": round(
+                    _num(anual[anual["ccaa"] == ESPANA]["prevision_mwh"].sum()) / 1000,
+                    1,
+                ),
+            },
+        },
         "semilla": SEMILLA,
         "fecha_entrenamiento": date.today().isoformat(),
     }
@@ -508,6 +695,7 @@ def entrenar(verbose: bool = True) -> dict[str, Any]:
     destino.mkdir(parents=True, exist_ok=True)
     pred.to_parquet(destino / "predicciones.parquet", index=False)
     bt.to_parquet(destino / "backtest.parquet", index=False)
+    bt_rec.to_parquet(destino / "backtest_reconciliado.parquet", index=False)
     (destino / "metricas.json").write_text(
         json.dumps(metricas, ensure_ascii=False, indent=2), encoding="utf-8"
     )

@@ -114,6 +114,15 @@ def _demanda_a1(ccaa: str) -> dict[str, Any] | None:
     bt = bt[(bt["ccaa"] == ccaa) & (bt["anio_test"] == a1.ANIO_FINAL_TEST)]
     gan = bt[bt["modelo"] == info["modelo"]].sort_values("fecha")
     ing = bt[bt["modelo"] == "ingenuo"].sort_values("fecha")
+    # La previsión guardada está reconciliada: su error es el del backtest reconciliado
+    rec = metricas.get("reconciliacion")
+    ruta_rec = carpeta / "backtest_reconciliado.parquet"
+    mape_modelo = info["mape_test"]
+    if rec is not None and ruta_rec.exists():
+        br = pd.read_parquet(ruta_rec)
+        br = br[(br["ccaa"] == ccaa) & (br["anio_test"] == a1.ANIO_FINAL_TEST)]
+        gan = br.sort_values("fecha")
+        mape_modelo = info.get("mape_test_reconciliado", mape_modelo)
     real = gan["real"].to_numpy()
 
     s = serie_demanda(ccaa)
@@ -122,9 +131,16 @@ def _demanda_a1(ccaa: str) -> dict[str, Any] | None:
     ultimo_anio = int(anual.index[-1])
     anios = int(anual_pred.index[-1]) - ultimo_anio
     crec = (anual_pred.iloc[-1] / anual.loc[ultimo_anio]) ** (1 / anios) - 1
+    nombre_modelo = a1.NOMBRES[info["modelo"]]
+    metodo_rec = None if rec is None else rec["metodo"]
+    if ccaa == a1.ESPANA and metodo_rec == "ascendente":
+        nombre_modelo = "Suma de las previsiones de las comunidades"
+    elif metodo_rec in ("proporcional", "wls"):
+        # Con el método ascendente las comunidades no cambian
+        nombre_modelo += f" · reconciliado ({metodo_rec})"
     return {
         "ccaa": ccaa,
-        "modelo": a1.NOMBRES[info["modelo"]],
+        "modelo": nombre_modelo,
         "fuente": "A1",
         "historico": {"fecha": _fechas(s.index), "valor": s.round(0).tolist()},
         "prevision": {
@@ -138,7 +154,7 @@ def _demanda_a1(ccaa: str) -> dict[str, Any] | None:
             "fecha": _fechas(pd.DatetimeIndex(gan["fecha"])),
             "real": real.round(0).tolist(),
             "prediccion": gan["prediccion"].round(0).tolist(),
-            "mape_modelo": info["mape_test"],
+            "mape_modelo": mape_modelo,
             "mape_ingenuo": info["mape_test_ingenuo"],
             "mae_modelo": round(_mae(real, gan["prediccion"].to_numpy()), 0),
             "mae_ingenuo": round(_mae(real, ing["prediccion"].to_numpy()), 0),
@@ -149,6 +165,8 @@ def _demanda_a1(ccaa: str) -> dict[str, Any] | None:
             "ganador": info["modelo"],
             "mape_por_modelo": info["mape_seleccion_por_modelo"],
             "nombres": a1.NOMBRES,
+            "mape_test_sin_reconciliar": info["mape_test"],
+            "reconciliacion": None if rec is None else rec["nombre"],
         },
         "resumen": {
             "ultimo_anio": ultimo_anio,
