@@ -35,7 +35,12 @@ def construir_tabla_final(guardar: bool = True) -> tuple[pd.DataFrame, pd.DataFr
     base["mun_code"] = base["mun_code"].astype(str)
     tabla = base.copy()
     filas: list[dict[str, object]] = []
-    carpetas = sorted(p for p in entrega.MODELOS_DIR.glob("*") if p.is_dir())
+    # Las carpetas que empiezan por «_» (p. ej. _comparar) no son entregas
+    carpetas = sorted(
+        p
+        for p in entrega.MODELOS_DIR.glob("*")
+        if p.is_dir() and not p.name.startswith("_")
+    )
     for carpeta in carpetas:
         df = _fichero_municipal(carpeta)
         if df is None:

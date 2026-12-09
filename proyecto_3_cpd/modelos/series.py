@@ -9,13 +9,18 @@
 Cada modelo se valida con un backtest: se entrena sin los últimos meses y se
 compara el error (MAPE) con un modelo ingenuo (repetir el mismo mes del año
 anterior). Si el modelo no gana al ingenuo, no aporta nada.
+
+Si ya se han entrenado los modelos del plan (``python -m
+proyecto_3_cpd.modelos.entrenar``), la demanda sale de A1 (cinco modelos
+comparados por comunidad) y los escenarios de precio a 20 años de A3.
 """
 
 from __future__ import annotations
 
+import json
 import warnings
 from functools import lru_cache
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 import pandas as pd
@@ -25,6 +30,11 @@ from proyecto_3_cpd.core import datos
 ESPANA = "España"
 # 'Peninsular' ya es la suma de las comunidades peninsulares: no se suma otra vez
 AGREGADOS_REE = {"Peninsular"}
+
+
+def _num(x: object) -> float:
+    """Escalar de pandas/numpy a float (para que mypy no se pierda con los tipos)."""
+    return float(cast(Any, x))
 
 
 def _mape(real: np.ndarray, pred: np.ndarray) -> float:
@@ -87,9 +97,138 @@ def _fechas(idx: pd.Index) -> list[str]:
     return [f.strftime("%Y-%m") for f in pd.DatetimeIndex(idx)]
 
 
+def _demanda_a1(ccaa: str) -> dict[str, Any] | None:
+    """Previsión de la demanda desde los resultados guardados de A1 (si existen)."""
+    from proyecto_3_cpd.modelos import a1_demanda as a1
+
+    carpeta = a1.carpeta()
+    if not (carpeta / "metricas.json").exists():
+        return None
+    metricas = json.loads((carpeta / "metricas.json").read_text(encoding="utf-8"))
+    if ccaa not in metricas["por_ccaa"]:
+        return None
+    info = metricas["por_ccaa"][ccaa]
+    p = pd.read_parquet(carpeta / "predicciones.parquet")
+    p = p[p["ccaa"] == ccaa].set_index("fecha").sort_index()
+    bt = pd.read_parquet(carpeta / "backtest.parquet")
+    bt = bt[(bt["ccaa"] == ccaa) & (bt["anio_test"] == a1.ANIO_FINAL_TEST)]
+    gan = bt[bt["modelo"] == info["modelo"]].sort_values("fecha")
+    ing = bt[bt["modelo"] == "ingenuo"].sort_values("fecha")
+    # La previsión guardada está reconciliada: su error es el del backtest reconciliado
+    rec = metricas.get("reconciliacion")
+    ruta_rec = carpeta / "backtest_reconciliado.parquet"
+    mape_modelo = info["mape_test"]
+    if rec is not None and ruta_rec.exists():
+        br = pd.read_parquet(ruta_rec)
+        br = br[(br["ccaa"] == ccaa) & (br["anio_test"] == a1.ANIO_FINAL_TEST)]
+        gan = br.sort_values("fecha")
+        mape_modelo = info.get("mape_test_reconciliado", mape_modelo)
+    real = gan["real"].to_numpy()
+
+    s = serie_demanda(ccaa)
+    anual = s.groupby(pd.DatetimeIndex(s.index).year).sum()
+    anual_pred = p["prevision_mwh"].groupby(pd.DatetimeIndex(p.index).year).sum()
+    ultimo_anio = int(anual.index[-1])
+    anios = int(anual_pred.index[-1]) - ultimo_anio
+    crec = (anual_pred.iloc[-1] / anual.loc[ultimo_anio]) ** (1 / anios) - 1
+    nombre_modelo = a1.NOMBRES[info["modelo"]]
+    metodo_rec = None if rec is None else rec["metodo"]
+    if ccaa == a1.ESPANA and metodo_rec == "ascendente":
+        nombre_modelo = "Suma de las previsiones de las comunidades"
+    elif metodo_rec in ("proporcional", "wls"):
+        # Con el método ascendente las comunidades no cambian
+        nombre_modelo += f" · reconciliado ({metodo_rec})"
+    return {
+        "ccaa": ccaa,
+        "modelo": nombre_modelo,
+        "fuente": "A1",
+        "historico": {"fecha": _fechas(s.index), "valor": s.round(0).tolist()},
+        "prevision": {
+            "fecha": _fechas(p.index),
+            "valor": p["prevision_mwh"].round(0).tolist(),
+            "inferior": p["inf_95"].round(0).tolist(),
+            "superior": p["sup_95"].round(0).tolist(),
+        },
+        "backtest": {
+            "meses": len(gan),
+            "fecha": _fechas(pd.DatetimeIndex(gan["fecha"])),
+            "real": real.round(0).tolist(),
+            "prediccion": gan["prediccion"].round(0).tolist(),
+            "mape_modelo": mape_modelo,
+            "mape_ingenuo": info["mape_test_ingenuo"],
+            "mae_modelo": round(_mae(real, gan["prediccion"].to_numpy()), 0),
+            "mae_ingenuo": round(_mae(real, ing["prediccion"].to_numpy()), 0),
+        },
+        "comparativa": {
+            "anios_seleccion": [a1.ANIOS_TEST[0], a1.ANIO_FINAL_TEST - 1],
+            "anio_test": a1.ANIO_FINAL_TEST,
+            "ganador": info["modelo"],
+            "mape_por_modelo": info["mape_seleccion_por_modelo"],
+            "nombres": a1.NOMBRES,
+            "mape_test_sin_reconciliar": info["mape_test"],
+            "reconciliacion": None if rec is None else rec["nombre"],
+        },
+        "resumen": {
+            "ultimo_anio": ultimo_anio,
+            "demanda_ultimo_anio_gwh": round(float(anual.loc[ultimo_anio]) / 1000, 1),
+            "demanda_final_gwh": round(float(anual_pred.iloc[-1]) / 1000, 1),
+            "anio_final": int(anual_pred.index[-1]),
+            "crecimiento_anual_pct": round(float(crec) * 100, 2),
+            "aic": None,
+        },
+    }
+
+
+def escenarios_precio() -> dict[str, Any] | None:
+    """Escenarios de precio a 20 años de A3 (None si no se ha entrenado)."""
+    from proyecto_3_cpd.modelos import a3_precio as a3
+
+    carpeta = a3.carpeta()
+    if not (carpeta / "metricas.json").exists():
+        return None
+    metricas = json.loads((carpeta / "metricas.json").read_text(encoding="utf-8"))
+    esc = pd.read_parquet(carpeta / "predicciones.parquet")
+    bt = pd.read_parquet(carpeta / "backtest.parquet")
+    bt = bt[bt["horizonte_anios"] == 1]
+    return {
+        "modelo": metricas["modelo"],
+        "metodo": metricas["metodo"],
+        "historico": metricas["historico_anual_eur_mwh"],
+        "escenarios": {
+            "anio": esc["anio"].astype(int).tolist(),
+            "bajo": esc["bajo_p10"].round(2).tolist(),
+            "medio": esc["medio_p50"].round(2).tolist(),
+            "alto": esc["alto_p90"].round(2).tolist(),
+            "media": esc["media"].round(2).tolist(),
+        },
+        "periodo_completo": metricas["periodo_completo"],
+        "backtest": {
+            "resumen": metricas["backtest"],
+            "cortes": [
+                {
+                    "anio": int(_num(r.anio)),
+                    "real": round(_num(r.real), 1),
+                    "p10": round(_num(r.p10), 1),
+                    "p50": round(_num(r.p50), 1),
+                    "p90": round(_num(r.p90), 1),
+                    "ingenuo": round(_num(r.ingenuo_ultimo_anio), 1),
+                    "dentro": bool(r.dentro_p10_p90),
+                }
+                for r in bt.itertuples()
+            ],
+        },
+    }
+
+
 @lru_cache(maxsize=32)
 def prevision_demanda(ccaa: str = ESPANA, anios: int = 10) -> dict[str, Any]:
-    """Previsión mensual de la demanda con intervalo del 95 %."""
+    """Previsión mensual de la demanda con intervalo del 95 %.
+
+    Usa los resultados de A1 si están entrenados; si no, ajusta un ETS al vuelo.
+    """
+    a1 = _demanda_a1(ccaa)
+    if a1 is not None:
+        return a1
     s = serie_demanda(ccaa)
     test = 24
     # Backtest: entrenar sin los dos últimos años y predecirlos

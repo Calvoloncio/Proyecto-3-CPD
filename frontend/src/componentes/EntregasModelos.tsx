@@ -71,9 +71,20 @@ function Tarjeta({ m }: { m: Resumen }) {
         <dt>Validación</dt><dd>{m.tipo_validacion}</dd>
         <dt>Resultado</dt>
         <dd className="metrica-modelo">
-          MAE test {fmt.n(mae, 2)} {u}
-          {base != null && ` (línea base ${fmt.n(base, 2)})`}
-          {mejora != null && ` · ${fmt.n(mejora, 0)} % menos error`}
+          {mae == null && m.modelo.test.mape_pct != null ? (
+            // Modelos que se miden en % (A1): MAPE en lugar de MAE
+            <>
+              MAPE test {fmt.n(m.modelo.test.mape_pct, 2)} %
+              {(m.linea_base.test as Metricas).mape_pct != null &&
+                ` (línea base ${fmt.n((m.linea_base.test as Metricas).mape_pct, 2)} %)`}
+            </>
+          ) : (
+            <>
+              MAE test {fmt.n(mae, 2)} {u}
+              {base != null && ` (línea base ${fmt.n(base, 2)})`}
+              {mejora != null && ` · ${fmt.n(mejora, 0)} % menos error`}
+            </>
+          )}
         </dd>
         {m.modelo_escenarios && (
           <>

@@ -1,0 +1,80 @@
+{
+  "id": "A3",
+  "fecha_entrenamiento": "2026-12-06T23:34:41",
+  "semilla": 42,
+  "reparto": "60/20/20",
+  "nombre": "Precio de la luz a largo plazo por escenarios",
+  "filtro_web": [
+    "gasto mensual",
+    "riesgo"
+  ],
+  "objetivo": "log(precio_medio_eur_mwh) mensual",
+  "tipo_validacion": "60/20/20 temporal (split_temporal_60_20_20)",
+  "n": {
+    "train": 79,
+    "val": 26,
+    "test": 27
+  },
+  "variables": [
+    "serie univariante"
+  ],
+  "linea_base": {
+    "nombre": "mejor de: ingenuo estacional / media 3 años",
+    "val": {
+      "mae": 170.2062,
+      "mape_pct": 69.7483,
+      "r2": -5.1872
+    },
+    "test": {
+      "ingenuo_estacional": {
+        "mae": 62.5248,
+        "mape_pct": 71.2675,
+        "r2": -3.6208
+      },
+      "media_3_anios": {
+        "mae": 78.1849,
+        "mape_pct": 93.3757,
+        "r2": -5.6028
+      }
+    }
+  },
+  "modelo": {
+    "nombre": "ETS amortiguado (log)",
+    "val": {
+      "mae": 102.5375,
+      "mape_pct": 58.8271,
+      "r2": -1.9943
+    },
+    "test": {
+      "mae": 29.0948,
+      "mape_pct": 36.1316,
+      "r2": -0.1731
+    }
+  },
+  "modelo_escenarios": {
+    "nombre": "SARIMA(1,0,0)(1,0,0)12 (log)",
+    "val": {
+      "mae": 161.2262,
+      "mape_pct": 67.2251,
+      "r2": -4.3175
+    },
+    "test": {
+      "mae": 22.6664,
+      "mape_pct": 24.9402,
+      "r2": 0.2123
+    }
+  },
+  "escenarios": {
+    "modelo": "SARIMA(1,0,0)(1,0,0)12 sobre log centrado en su media, 1000 trayectorias",
+    "horizonte": "2026-2045",
+    "media_2026_2045": {
+      "precio_luz_eur_mwh_p10": 37.49,
+      "precio_luz_eur_mwh_p50": 78.24,
+      "precio_luz_eur_mwh_p90": 168.69
+    }
+  },
+  "notas": [
+    "El precio mayorista es nacional: igual en todos los municipios.",
+    "Los percentiles anuales se promedian 2026-2045 para el valor por municipio."
+  ]
+}

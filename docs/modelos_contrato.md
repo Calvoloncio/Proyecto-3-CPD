@@ -46,6 +46,17 @@ comprueba el contrato y lanza un error claro si algo falla (mun_code mal, column
 Se pueden añadir columnas extra (p. ej. C1 entrega `alquiler_error_log_sd` para el Montecarlo), con nombre que no choque con otro modelo.
 Para un modelo que no esté en la tabla, **añadirlo a `CONTRATO` en `entrega.py` antes** de entregarlo.
 
+## Entregas en uso
+
+| Modelo | Autor | Código | Estado |
+|---|---|---|---|
+| A1 · Demanda eléctrica por comunidad | Marvin | `proyecto_3_cpd/modelos/a1_demanda.py` | En uso |
+| A3 · Escenarios del precio de la luz | Marvin | `proyecto_3_cpd/modelos/a3_precio.py` | **En uso** |
+| A3 · Escenarios del precio de la luz | Javier | (notebook borrado de `main`) | Conservado en `data/gold/modelos/_comparar/A3_javier/`, **no en uso**: entrenado con la serie de precios antigua (ver su `LEEME.md`) |
+| C1 · Imputación del alquiler | Javier | `notebooks/C1_alquiler.ipynb` (borrado de `main`) | En uso |
+
+Las carpetas de `data/gold/modelos/` que empiezan por `_` no son entregas: `tabla_final` y la web no las leen.
+
 ## Tabla final
 
 ```

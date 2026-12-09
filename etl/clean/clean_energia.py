@@ -174,12 +174,26 @@ def ree():
         },
     )
 
+    precios_spot()
+
+
+# Id de la serie "Precio mercado spot" en REData. La misma respuesta trae también
+# el PVPC (id 1001, tarifa regulada de hogares con peajes) desde junio de 2021.
+ID_SPOT_REE = "600"
+
+
+def precios_spot():
+    """Precio horario del mercado diario (spot) y su resumen mensual."""
     # REE da la hora local con su desfase ("2024-10-27T02:00:00.000+02:00"). Se guarda en UTC:
     # en el cambio de hora de octubre las 02:00 aparecen dos veces (+02:00 y +01:00) y, con la
     # hora local sin zona, una de las dos se perdía al quitar duplicados.
+    # Solo se lee la serie spot: antes se mezclaban spot y PVPC y, al quitar duplicados,
+    # desde junio de 2021 quedaba el PVPC (unas 5 veces más caro en 2024).
     filas = []
     for p in sorted(glob.glob(str(raw("ree", "precios", "spot_*.json")))):
         for inc in leer_json(p).get("included", []):
+            if str(inc.get("id")) != ID_SPOT_REE:
+                continue
             for v in inc["attributes"]["values"]:
                 filas.append((v["datetime"], v["value"]))
     spot = pd.DataFrame(filas, columns=["fecha_hora_utc", "precio_eur_mwh"])
