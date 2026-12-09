@@ -19,7 +19,7 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from proyecto_3_cpd.api import capas
+from proyecto_3_cpd.api import capas, entregas
 from proyecto_3_cpd.api.esquemas import Json, PeticionEvaluar, PeticionFicha
 from proyecto_3_cpd.core import costes, datos, puntuacion, recomendador
 from proyecto_3_cpd.core.tipos_cpd import PERFILES, Dimension, Refrigeracion
@@ -37,6 +37,7 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+app.include_router(entregas.router)
 
 
 def respuesta(obj: Json) -> Json:

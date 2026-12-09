@@ -62,7 +62,9 @@ addopts = "-ra"
 
 [dependency-groups]
 dev = [
+    "ipykernel>=7.4.0",
     "mypy>=2.4.1",
+    "nbstripout>=0.9.2",
     "pandas-stubs>=3.1.2.261202",
     "pre-commit>=4.7.0",
     "pytest>=9.2.0",
