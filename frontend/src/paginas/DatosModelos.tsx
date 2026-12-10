@@ -2,7 +2,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { api, DIMENSIONES, fmt } from '../api'
-import type { PrevisionDemanda, PrevisionPrecio } from '../api'
+import type { PrevisionDemanda, PrevisionPrecio, ResultadosModelos } from '../api'
+import RevisionModelos from '../componentes/RevisionModelos'
 import { COLOR_DIMENSION } from '../componentes/color'
 import EntregasModelos from '../componentes/EntregasModelos'
 import { useIdioma, useTraducciones } from '../idioma'
@@ -40,6 +41,7 @@ export default function DatosModelos() {
   const [vars, setVars] = useState<Variables>([])
   const [demanda, setDemanda] = useState<PrevisionDemanda | null>(null)
   const [precio, setPrecio] = useState<PrevisionPrecio | null>(null)
+  const [entrenados, setEntrenados] = useState<ResultadosModelos | null>(null)
   const { t } = useIdioma()
   const tr = useTraducciones()
 
@@ -48,7 +50,10 @@ export default function DatosModelos() {
     api.variables().then((v) => setVars(v.variables))
     api.previsionDemanda('España').then(setDemanda)
     api.previsionPrecio().then(setPrecio)
+    api.modelos().then(setEntrenados).catch(() => setEntrenados({}))
   }, [])
+  const a1 = entrenados?.A1
+  const a3 = entrenados?.A3
 
   const totalPlata = useMemo(
     () => cat?.plata.reduce((a, t) => ({ filas: a.filas + t.filas, mb: a.mb + t.mb }), { filas: 0, mb: 0 }),
@@ -79,17 +84,33 @@ export default function DatosModelos() {
       entrada: t('Clima, precio del suelo, agua y luz (Eurostat)', 'Climate, land, water and electricity prices (Eurostat)'),
       validacion: t('Retornos de 7–10 años, en línea con el sector', '7–10 year paybacks, in line with the sector'),
     },
-    {
-      nombre: t('Demanda eléctrica', 'Electricity demand'),
-      estado: 'entrenado',
-      tipo: tr.modelo(demanda?.modelo) ?? 'ETS Holt-Winters',
-      objetivo: t('Demanda mensual por comunidad a 10 años', 'Monthly demand per region, 10 years ahead'),
-      entrada: t('REE, demanda mensual por CCAA 2015–2025', 'REE, monthly demand per region 2015–2025'),
-      validacion: t('Backtest 24 meses frente a modelo ingenuo estacional', '24-month backtest against a seasonal naive model'),
-      metrica: demanda
-        ? `MAPE ${fmt.n(demanda.backtest.mape_modelo, 2)} % (${t('ingenuo', 'naive')} ${fmt.n(demanda.backtest.mape_ingenuo, 2)} %)`
-        : undefined,
-    },
+    a1
+      ? {
+          nombre: `A1 · ${t('Demanda eléctrica', 'Electricity demand')}`,
+          estado: 'entrenado',
+          tipo: t(
+            'Ingenuo, ETS, SARIMA, SARIMAX con grados-día y GBM: se elige el mejor por comunidad',
+            'Naive, ETS, SARIMA, SARIMAX with degree days and GBM: the best one per region is chosen',
+          ),
+          objetivo: t('Demanda mensual por comunidad hasta 2035', 'Monthly demand per region up to 2035'),
+          entrada: t('REE 2015–2025 y temperatura NASA POWER ponderada por población', 'REE 2015–2025 and population-weighted NASA POWER temperature'),
+          validacion: t(
+            `Origen móvil: elección con 2022–2024, test en ${a1.test.anio}`,
+            `Rolling origin: chosen on 2022–2024, tested on ${a1.test.anio}`,
+          ),
+          metrica: `MAPE ${a1.test.anio} ${fmt.n(a1.test.mape_medio_ganadores, 2)} % (${t('ingenuo', 'naive')} ${fmt.n(a1.test.mape_medio_ingenuo, 2)} %)`,
+        }
+      : {
+          nombre: t('Demanda eléctrica', 'Electricity demand'),
+          estado: 'entrenado',
+          tipo: tr.modelo(demanda?.modelo) ?? 'ETS Holt-Winters',
+          objetivo: t('Demanda mensual por comunidad a 10 años', 'Monthly demand per region, 10 years ahead'),
+          entrada: t('REE, demanda mensual por CCAA 2015–2025', 'REE, monthly demand per region 2015–2025'),
+          validacion: t('Backtest 24 meses frente a modelo ingenuo estacional', '24-month backtest against a seasonal naive model'),
+          metrica: demanda
+            ? `MAPE ${fmt.n(demanda.backtest.mape_modelo, 2)} % (${t('ingenuo', 'naive')} ${fmt.n(demanda.backtest.mape_ingenuo, 2)} %)`
+            : undefined,
+        },
     {
       nombre: t('Precio de la luz', 'Electricity price'),
       estado: 'entrenado',
@@ -101,6 +122,21 @@ export default function DatosModelos() {
         ? `MAE ${fmt.n(precio.backtest.mae_modelo, 1)} €/MWh (${t('ingenuo', 'naive')} ${fmt.n(precio.backtest.mae_ingenuo, 1)})`
         : undefined,
     },
+    ...(a3
+      ? [
+          {
+            nombre: `A3 · ${t('Escenarios de precio a 20 años', '20-year price scenarios')}`,
+            estado: 'entrenado' as const,
+            tipo: t('SARIMA + 10.000 trayectorias con bootstrap por bloques de 12 meses', 'SARIMA + 10,000 paths with 12-month block bootstrap'),
+            objetivo: t('Precio medio anual hasta 2045: escenarios P10 / P50 / P90', 'Annual mean price up to 2045: P10 / P50 / P90 scenarios'),
+            entrada: t('Precio spot de REE 2015–2025 (serie 600)', 'REE spot price 2015–2025 (series 600)'),
+            validacion: t('Origen móvil 2019–2025 a 1 y 2 años, y cobertura del intervalo', 'Rolling origin 2019–2025 at 1 and 2 years, plus interval coverage'),
+            metrica: a3.backtest['1_año']
+              ? `MAE ${fmt.n(a3.backtest['1_año'].mae_eur_mwh.sarima_mediana, 1)} €/MWh (${t('ingenuo', 'naive')} ${fmt.n(a3.backtest['1_año'].mae_eur_mwh.ingenuo_ultimo_anio, 1)})`
+              : undefined,
+          },
+        ]
+      : []),
     {
       nombre: 'Random Forest PU',
       estado: 'pendiente',
@@ -172,6 +208,10 @@ export default function DatosModelos() {
           </article>
         ))}
       </div>
+
+      <h2 className="titulo-seccion">{t('Revisión de modelos entrenados', 'Trained model review')}</h2>
+      <RevisionModelos r={entrenados} />
+
       <EntregasModelos />
       <section className="tarjeta">
         <h2>{t('Variables de la puntuación', 'Score variables')}</h2>

@@ -1,80 +1,93 @@
 {
   "id": "A3",
-  "fecha_entrenamiento": "2026-12-06T23:34:41",
-  "semilla": 42,
-  "reparto": "60/20/20",
-  "nombre": "Precio de la luz a largo plazo por escenarios",
+  "nombre": "Precio de la electricidad a largo plazo, por escenarios",
+  "objetivo": "precio spot medio anual (€/MWh), 2026-2045",
+  "modelo": {
+    "nombre": "SARIMA(1,0,0)(1,0,0)12 con constante sobre log(precio)",
+    "test": {
+      "mae": 14.77
+    }
+  },
+  "linea_base": {
+    "nombre": "repetir el último año / media de los 3 últimos",
+    "test": {
+      "ultimo_anio": {
+        "mae": 37.77
+      },
+      "media_3_anios": {
+        "mae": 43.64
+      }
+    }
+  },
   "filtro_web": [
     "gasto mensual",
     "riesgo"
   ],
-  "objetivo": "log(precio_medio_eur_mwh) mensual",
-  "tipo_validacion": "60/20/20 temporal (split_temporal_60_20_20)",
+  "tipo_validacion": "Origen móvil 2018-2024, precio medio del año siguiente",
   "n": {
-    "train": 79,
-    "val": 26,
-    "test": 27
+    "cortes": 7,
+    "meses_historico": 132
   },
-  "variables": [
-    "serie univariante"
-  ],
-  "linea_base": {
-    "nombre": "mejor de: ingenuo estacional / media 3 años",
-    "val": {
-      "mae": 170.2062,
-      "mape_pct": 69.7483,
-      "r2": -5.1872
-    },
-    "test": {
-      "ingenuo_estacional": {
-        "mae": 62.5248,
-        "mape_pct": 71.2675,
-        "r2": -3.6208
+  "metodo": "10.000 trayectorias simuladas con bootstrap por bloques de 12 meses de los residuos; escenarios = percentiles 10/50/90 del precio medio anual.",
+  "validacion": "Backtest con origen móvil (2018-2024): se entrena hasta diciembre y se predice el precio medio del año siguiente y del de después. Referencias: repetir el último año y media de los tres últimos.",
+  "backtest": {
+    "1_año": {
+      "n_cortes": 7,
+      "mae_eur_mwh": {
+        "sarima_mediana": 14.77,
+        "ingenuo_ultimo_anio": 37.77,
+        "ingenuo_media_3a": 43.64
       },
-      "media_3_anios": {
-        "mae": 78.1849,
-        "mape_pct": 93.3757,
-        "r2": -5.6028
-      }
-    }
-  },
-  "modelo": {
-    "nombre": "ETS amortiguado (log)",
-    "val": {
-      "mae": 102.5375,
-      "mape_pct": 58.8271,
-      "r2": -1.9943
+      "cobertura_p10_p90_pct": 71.4
     },
-    "test": {
-      "mae": 29.0948,
-      "mape_pct": 36.1316,
-      "r2": -0.1731
+    "2_años": {
+      "n_cortes": 6,
+      "mae_eur_mwh": {
+        "sarima_mediana": 39.73,
+        "ingenuo_ultimo_anio": 61.89,
+        "ingenuo_media_3a": 52.87
+      },
+      "cobertura_p10_p90_pct": 50.0
     }
   },
-  "modelo_escenarios": {
-    "nombre": "SARIMA(1,0,0)(1,0,0)12 (log)",
-    "val": {
-      "mae": 161.2262,
-      "mape_pct": 67.2251,
-      "r2": -4.3175
-    },
-    "test": {
-      "mae": 22.6664,
-      "mape_pct": 24.9402,
-      "r2": 0.2123
-    }
+  "parametros": {
+    "c": 0.4799,
+    "phi": 0.86,
+    "phi_estacional": 0.1625,
+    "sigma_residuos": 0.2786,
+    "mediana_largo_plazo_eur_mwh": 59.9241,
+    "aic": 36.6222
   },
-  "escenarios": {
-    "modelo": "SARIMA(1,0,0)(1,0,0)12 sobre log centrado en su media, 1000 trayectorias",
-    "horizonte": "2026-2045",
-    "media_2026_2045": {
-      "precio_luz_eur_mwh_p10": 37.49,
-      "precio_luz_eur_mwh_p50": 78.24,
-      "precio_luz_eur_mwh_p90": 168.69
-    }
+  "historico_anual_eur_mwh": {
+    "2015": 50.27,
+    "2016": 39.61,
+    "2017": 52.21,
+    "2018": 57.29,
+    "2019": 47.71,
+    "2020": 33.96,
+    "2021": 111.38,
+    "2022": 167.66,
+    "2023": 87.43,
+    "2024": 62.9,
+    "2025": 65.52
   },
+  "periodo_completo": {
+    "anios": "2026-2045",
+    "bajo_p10": 57.49,
+    "medio_p50": 71.83,
+    "alto_p90": 91.18
+  },
+  "datos": "Precio spot horario de REE (serie 600, «Precio mercado spot»), agregado a meses.",
+  "limitaciones": [
+    "Solo usa la historia del precio: no incluye futuros (OMIP), precio del gas ni del CO2, ni la entrada de renovables.",
+    "Supone que el futuro se parece a 2015-2025, que incluye la crisis del gas.",
+    "Es el precio mayorista; lo que paga un CPD añade peajes, cargos e impuestos (modelo A4)."
+  ],
   "notas": [
     "El precio mayorista es nacional: igual en todos los municipios.",
-    "Los percentiles anuales se promedian 2026-2045 para el valor por municipio."
-  ]
+    "por_municipio.parquet lleva los percentiles de la media 2026-2045 de cada trayectoria (el valor que entra en un VAN a 20 años).",
+    "El A3 anterior de Javier se conserva en data/gold/modelos/_comparar/A3_javier (entrenado con la serie de precios antigua, que mezclaba el PVPC)."
+  ],
+  "semilla": 42,
+  "fecha_entrenamiento": "2026-12-09"
 }

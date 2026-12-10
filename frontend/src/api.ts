@@ -204,13 +204,25 @@ export interface PrevisionDemanda {
     mae_modelo: number
     mae_ingenuo: number
   }
+  // Solo si viene del modelo A1 (varios modelos comparados por comunidad)
+  fuente?: 'A1'
+  comparativa?: {
+    anios_seleccion: [number, number]
+    anio_test: number
+    ganador: string
+    mape_por_modelo: Record<string, number>
+    nombres: Record<string, string>
+    // Error en el año de test del modelo antes de reconciliar, y método usado
+    mape_test_sin_reconciliar?: number
+    reconciliacion?: string | null
+  }
   resumen: {
     ultimo_anio: number
     demanda_ultimo_anio_gwh: number
     demanda_final_gwh: number
     anio_final: number
     crecimiento_anual_pct: number
-    aic: number
+    aic: number | null
   }
 }
 
@@ -224,6 +236,74 @@ export interface PrevisionPrecio {
     mae_ingenuo: number
   }
   resumen: { precio_medio_ultimo_anio: number; precio_medio_proximo_anio: number; aic: number }
+}
+
+export interface EscenariosPrecio {
+  modelo: string
+  metodo: string
+  historico: Record<string, number>
+  escenarios: { anio: number[]; bajo: number[]; medio: number[]; alto: number[]; media: number[] }
+  periodo_completo: { anios: string; bajo_p10: number; medio_p50: number; alto_p90: number }
+  backtest: {
+    resumen: Record<string, { n_cortes: number; mae_eur_mwh: Record<string, number>; cobertura_p10_p90_pct: number }>
+    cortes: { anio: number; real: number; p10: number; p50: number; p90: number; ingenuo: number; dentro: boolean }[]
+  }
+}
+
+// Resultados guardados de los modelos del plan (GET /api/modelos)
+export interface ResultadoA1 {
+  modelos: Record<string, string>
+  test: { anio: number; mape_medio_ganadores: number; mape_medio_ingenuo: number; mejora_vs_ingenuo_pct: number }
+  mape_seleccion_medio_por_modelo: Record<string, number>
+  veces_ganador: Record<string, number>
+  reconciliacion?: ReconciliacionA1
+  por_ccaa: Record<
+    string,
+    {
+      modelo: string
+      mape_seleccion: number
+      mape_test: number
+      mape_test_reconciliado?: number
+      mape_test_ingenuo: number
+      mejora_vs_ingenuo_pct: number
+      mape_seleccion_por_modelo: Record<string, number>
+    }
+  >
+  semilla: number
+  fecha_entrenamiento: string
+}
+
+export interface MapeReconciliacion {
+  mape_espana: number
+  mape_medio_comunidades: number
+  mape_medio_todas: number
+}
+
+export interface ReconciliacionA1 {
+  metodo: string
+  nombre: string
+  metodos: Record<string, string>
+  regla: string
+  anios_seleccion: [number, number]
+  seleccion: Record<string, MapeReconciliacion>
+  test: Record<string, MapeReconciliacion>
+  anio_final: number
+  espana_anio_final_gwh: { modelo_directo: number; suma_comunidades: number; reconciliada: number }
+}
+
+export interface ResultadoA3 {
+  modelo: { nombre: string; test: { mae: number } }
+  backtest: Record<string, { n_cortes: number; mae_eur_mwh: Record<string, number>; cobertura_p10_p90_pct: number }>
+  parametros: { phi: number; phi_estacional: number; sigma_residuos: number; mediana_largo_plazo_eur_mwh: number; aic: number }
+  periodo_completo: { anios: string; bajo_p10: number; medio_p50: number; alto_p90: number }
+  cortes: { horizonte: number; anio: number; real: number; p10: number; p50: number; p90: number; ingenuo: number; media_3a: number; dentro: boolean }[]
+  semilla: number
+  fecha_entrenamiento: string
+}
+
+export interface ResultadosModelos {
+  A1?: ResultadoA1
+  A3?: ResultadoA3
 }
 
 async function pedir<T>(url: string, cuerpo?: unknown): Promise<T> {
@@ -302,6 +382,8 @@ export const api = {
   previsionDemanda: (ccaa: string) =>
     pedir<PrevisionDemanda>(`/api/previsiones/demanda?ccaa=${encodeURIComponent(ccaa)}`),
   previsionPrecio: () => pedir<PrevisionPrecio>('/api/previsiones/precio'),
+  escenariosPrecio: () => pedir<EscenariosPrecio>('/api/previsiones/precio-escenarios'),
+  modelos: () => pedir<ResultadosModelos>('/api/modelos'),
   catalogo: () =>
     pedir<{
       oro: Record<string, { archivo?: string; descripcion?: string; filas?: number; columnas?: Record<string, string> }>
