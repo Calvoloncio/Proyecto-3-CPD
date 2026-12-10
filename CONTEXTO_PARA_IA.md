@@ -15,7 +15,7 @@
 ## 1. Qué es el proyecto
 
 **Asignatura:** Proyecto 3 (P3), módulo de Sistemas de Big Data, Máster en IA y Big Data.
-**Grupo 2:** Marvin Esteban y Lukas Meiselbach.
+**Grupo 2:** Marvin Esteban, Lukas Meiselbach y Javier Givica.
 **Defensa:** semana del 14 de diciembre de 2026.
 
 **Enunciado oficial (resumen):** crear una plataforma Big Data que analice y prediga la
