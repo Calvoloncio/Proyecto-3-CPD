@@ -63,15 +63,17 @@ def simular_van(
     factor_industrial = rng.normal(1.0, 0.07, N_SIMULACIONES).clip(0.80, 1.20)
     precio_kwh = precio_mwh * factor_industrial / 1000.0
 
-    pue = (pue_base * rng.lognormal(mean=0.0, sigma=0.05, size=N_SIMULACIONES)).clip(
-        1.01, 2.0
-    )
+    pue_muestra: _np.ndarray = (
+        pue_base * rng.lognormal(mean=0.0, sigma=0.05, size=N_SIMULACIONES)
+    ).clip(1.01, 2.0)
     ocupacion = rng.normal(perfil.ocupacion, 0.08, N_SIMULACIONES).clip(0.50, 1.00)
-    capex = (
+    capex_base = (
         perfil.potencia_ti_mw * perfil.capex_meur_por_mw * 1e6
         + perfil.superficie_parcela_m2 * float(muni["precio_suelo_eur_m2"])
     )
-    capex = capex * rng.lognormal(mean=0.0, sigma=0.12, size=N_SIMULACIONES)
+    capex_muestra = capex_base * rng.lognormal(
+        mean=0.0, sigma=0.12, size=N_SIMULACIONES
+    )
 
     alquiler = max(alquiler_eur_m2, 0.0)
     if alquiler_error_log_sd > 0:
@@ -81,7 +83,7 @@ def simular_van(
     else:
         alquiler_muestra = _np.full(N_SIMULACIONES, alquiler)
 
-    energia_mwh = perfil.potencia_ti_mw * costes.HORAS_ANIO * ocupacion * pue
+    energia_mwh = perfil.potencia_ti_mw * costes.HORAS_ANIO * ocupacion * pue_muestra
     coste_electricidad = energia_mwh * 1000.0 * precio_kwh
 
     energia_ti_kwh = perfil.potencia_ti_mw * costes.HORAS_ANIO * ocupacion * 1000.0
@@ -113,8 +115,8 @@ def simular_van(
     flujo = ingresos - opex
     r = costes.TASA_DESCUENTO
     n = perfil.vida_util_anios
-    van = -capex + flujo * (1 - (1 + r) ** -n) / r
-    retorno = _np.where(flujo > 0, capex / flujo, _np.inf)
+    van = -capex_muestra + flujo * (1 - (1 + r) ** -n) / r
+    retorno = _np.where(flujo > 0, capex_muestra / flujo, _np.inf)
     return van, retorno
 
 
@@ -155,17 +157,25 @@ def entrenar(verbose: bool = True) -> dict[str, Any]:
     for _, row in muni.iterrows():
         code = str(row["mun_code"])
         if code in a3.index:
-            pa = a3.loc[code]
-            p10 = float(pa["precio_luz_eur_mwh_p10"])
-            p50 = float(pa["precio_luz_eur_mwh_p50"])
-            p90 = float(pa["precio_luz_eur_mwh_p90"])
+            p10 = float(
+                a3.loc[[code], "precio_luz_eur_mwh_p10"].to_numpy(dtype=float)[0]
+            )
+            p50 = float(
+                a3.loc[[code], "precio_luz_eur_mwh_p50"].to_numpy(dtype=float)[0]
+            )
+            p90 = float(
+                a3.loc[[code], "precio_luz_eur_mwh_p90"].to_numpy(dtype=float)[0]
+            )
         else:
             p10, p50, p90 = 57.49, 71.83, 91.18
 
         if code in c1.index:
-            cr = c1.loc[code]
-            alquiler = float(cr["alquiler_eur_m2"])
-            sd = float(cr.get("alquiler_error_log_sd", 0.20))
+            alquiler = float(c1.loc[[code], "alquiler_eur_m2"].to_numpy(dtype=float)[0])
+            sd = (
+                float(c1.loc[[code], "alquiler_error_log_sd"].to_numpy(dtype=float)[0])
+                if "alquiler_error_log_sd" in c1.columns
+                else 0.20
+            )
         else:
             alquiler = float(row["alquiler_mensual_eur"])
             sd = 0.20

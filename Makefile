@@ -15,14 +15,14 @@ test:
 	uv lock --check
 	uv run --locked ruff check .
 	uv run --locked ruff format --check .
-	uv run --locked mypy proyecto_3_cpd tests
-	uv run --locked pytest
+	uv run --locked python -m mypy proyecto_3_cpd tests
+	uv run --locked python -m pytest
 
 lint:
 	uv run --locked ruff check .
 
 typecheck:
-	uv run --locked mypy proyecto_3_cpd tests
+	uv run --locked python -m mypy proyecto_3_cpd tests
 
 format:
 	uv run --locked ruff format .
