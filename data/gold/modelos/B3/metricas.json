@@ -1,0 +1,76 @@
+{
+  "id": "B3",
+  "fecha_entrenamiento": "2026-12-10T17:40:20",
+  "semilla": 42,
+  "reparto": "60/20/20",
+  "periodos": {
+    "train": "1990-2010",
+    "val": "2011-2017",
+    "test": "2018-2025"
+  },
+  "mae_validacion_c": {
+    "ingenuo": 0.5776,
+    "tendencia": 0.513,
+    "tendencia_15": 0.5424
+  },
+  "modelo_elegido": "tendencia",
+  "test": {
+    "modelo": {
+      "n": 2200,
+      "mae": 0.6159,
+      "rmse": 0.7617,
+      "r2": 0.9363,
+      "mape_pct": 4.2522
+    },
+    "linea_base": {
+      "n": 2200,
+      "mae": 0.9352,
+      "rmse": 1.1055,
+      "r2": 0.8658,
+      "mape_pct": 6.3435
+    },
+    "sesgo_c": -0.4953
+  },
+  "nombre": "PUE futuro: proyección del clima + modelo físico horario",
+  "modelos_comparados": {
+    "ingenuo": "Media de los años de entrenamiento",
+    "tendencia": "Tendencia lineal (MCO) con todos los años",
+    "tendencia_15": "Tendencia lineal con los últimos 15 años"
+  },
+  "horizonte_pue_estimado": "clima de 2033 (vida útil 2026-2040)",
+  "supuestos": {
+    "perdidas_fijas": 0.07,
+    "ventiladores": 0.04,
+    "free_cooling_aire_c": [
+      18.0,
+      27.0
+    ],
+    "free_cooling_evap_bulbo_humedo_c": [
+      18.0,
+      24.0
+    ],
+    "punto_rocio_max_c": 15.0,
+    "cop": "7,5 − 0,15·T entre 2 y 6",
+    "wue_evap_l_kwh": 2.0,
+    "gradiente_altitud_c_m": -0.0065
+  },
+  "resumen_municipios": {
+    "pue_estimado": {
+      "min": 1.11,
+      "50%": 1.172,
+      "max": 1.291
+    },
+    "dias_free_cooling": {
+      "min": 28.7,
+      "50%": 247.7,
+      "max": 364.3
+    },
+    "pue_aire_2050": {
+      "min": 1.11,
+      "50%": 1.18,
+      "max": 1.303
+    }
+  },
+  "notas": "No hay PUE medidos para entrenar: el PUE sale de un modelo físico con supuestos estándar de un CPD moderno; lo que se valida con datos es la proyección del clima. Las horas se reconstruyen a partir de datos diarios.",
+  "segundos": 134.7
+}
