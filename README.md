@@ -5,7 +5,7 @@ cualquiera de los 8.131 municipios de España. El usuario elige el tipo de CPD y
 requisitos (presupuesto, retorno, red eléctrica, agua, fibra…) y la web le recomienda los
 mejores municipios, con su puntuación, costes, previsiones y el porqué.
 
-Proyecto 3 del Máster en IA y Big Data (Stucom) · Grupo 2: Marvin Esteban y Lukas Meiselbach.
+Proyecto 3 del Máster en IA y Big Data (Stucom) · Grupo 2: Marvin Esteban, Lukas Meiselbach y Javier Givica.
 
 ---
 
@@ -15,7 +15,7 @@ Proyecto 3 del Máster en IA y Big Data (Stucom) · Grupo 2: Marvin Esteban y Lu
 |---|---|---|
 | **ETL** | `etl/` | Descarga las fuentes (Bronce), las limpia (Plata) y construye las tablas finales (Oro), con validaciones en cada capa. |
 | **Motor de viabilidad** | `proyecto_3_cpd/core/` | Puntuación por percentiles en 8 dimensiones con pesos según el tipo de CPD, modelo de costes (PUE, CAPEX, OPEX, VAN, TIR, retorno) y recomendador con filtros. |
-| **Modelos** | `proyecto_3_cpd/modelos/`, `notebooks/` | A1: demanda eléctrica por comunidad hasta 2035 (5 modelos comparados con backtest). A3: escenarios de precio de la luz hasta 2045. Previsión de precio a 3 años (SARIMA). |
+| **Modelos** | `proyecto_3_cpd/modelos/`, `notebooks/` | A1: demanda eléctrica por comunidad hasta 2035. A3: escenarios de precio de la luz hasta 2045. A4: precio industrial real por banda de consumo. B3: PUE futuro por municipio. C1: alquiler de los municipios sin dato. Formato de entrega común en [`docs/modelos_contrato.md`](docs/modelos_contrato.md). |
 | **API** | `proyecto_3_cpd/api/` | FastAPI: evaluación, ficha de un municipio, comparador, mapa, capas, movilidad, series y catálogo de datos. |
 | **Web** | `frontend/` | React + MapLibre + deck.gl: explorador con mapa, simulador, previsiones, fórmulas y página de datos y modelos. |
 
@@ -193,9 +193,28 @@ tests/               tests del motor y de la API
 
 ## Pendiente
 
-- Modelo PU (Random Forest con SHAP) a partir de los CPD existentes.
-- Regresión para imputar el alquiler donde falta.
-- Data warehouse en DuckDB, documento del modelo de costes y Docker.
+Lo que falta para cumplir el enunciado (entregables: memoria, prototipo, vídeo y manuales).
+
+**Modelos**
+- E1: CPD existentes con aprendizaje positivo-sin etiquetar (Random Forest + SHAP). En curso.
+- B1: riesgo de sequía.
+- D6: Montecarlo del VAN.
+- Conectar todos los modelos al motor de una vez (`proyecto_3_cpd/core/`): PUE de B3, precio
+  de A4, alquiler de C1 y escenarios del simulador desde A3 y B3 (hoy son valores manuales).
+- Pasar C1 a `python -m proyecto_3_cpd.modelos.entrenar` y recuperar su notebook.
+- Revisión detallada de C1, B3 y E1 en la página «Modelos y datos».
+
+**Datos**
+- Data warehouse en DuckDB con esquema en estrella (hechos por municipio y por fecha;
+  dimensiones municipio, tiempo, tipo de CPD y fuente).
+- Notebook de EDA general de la tabla Oro: descriptiva, ausentes, atípicos y correlaciones.
+- Zonas inundables SNCZI (descarga manual).
+
+**Entrega**
+- Memoria completa (secciones 3 a 10) a partir de `docs/` y de este README.
+- Manual de usuario con capturas y casos de prueba.
+- Vídeo del sistema con varios casos de prueba.
+- Docker para levantar la API y la web con un comando.
 
 ---
 
