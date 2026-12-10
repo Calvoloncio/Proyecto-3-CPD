@@ -35,7 +35,8 @@ interface Alquiler {
   error_log_sd: number | null
 }
 
-const UNIDAD: Record<string, string> = { C1: '€/m²', A3: '€/MWh', A4: '€/MWh' }
+// B1: puntos de % de llenado de los embalses · B3: °C de la proyección del clima
+const UNIDAD: Record<string, string> = { C1: '€/m²', A3: '€/MWh', A4: '€/MWh', B1: 'pp', B3: '°C' }
 
 async function obtener<T>(url: string): Promise<T> {
   const r = await fetch(url)

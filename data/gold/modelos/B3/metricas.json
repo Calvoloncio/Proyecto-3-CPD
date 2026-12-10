@@ -1,37 +1,52 @@
 {
   "id": "B3",
-  "fecha_entrenamiento": "2026-12-10T17:40:20",
+  "fecha_entrenamiento": "2026-12-10T18:54:28",
   "semilla": 42,
   "reparto": "60/20/20",
+  "tipo_validacion": "60/20/20 temporal por años (split_temporal_60_20_20)",
   "periodos": {
     "train": "1990-2010",
     "val": "2011-2017",
     "test": "2018-2025"
   },
-  "mae_validacion_c": {
-    "ingenuo": 0.5776,
-    "tendencia": 0.513,
-    "tendencia_15": 0.5424
-  },
-  "modelo_elegido": "tendencia",
-  "test": {
-    "modelo": {
+  "modelo": {
+    "nombre": "Tendencia lineal (MCO) con todos los años del clima + PUE físico horario",
+    "id_clima": "tendencia",
+    "val": {
+      "mae": 0.513
+    },
+    "test": {
       "n": 2200,
       "mae": 0.6159,
       "rmse": 0.7617,
       "r2": 0.9363,
-      "mape_pct": 4.2522
+      "mape_pct": 4.2522,
+      "sesgo": -0.4953
+    }
+  },
+  "linea_base": {
+    "nombre": "Media de los años de entrenamiento",
+    "val": {
+      "mae": 0.5776
     },
-    "linea_base": {
+    "test": {
       "n": 2200,
       "mae": 0.9352,
       "rmse": 1.1055,
       "r2": 0.8658,
       "mape_pct": 6.3435
-    },
-    "sesgo_c": -0.4953
+    }
   },
+  "comparacion_validacion_mae": {
+    "ingenuo": 0.5776,
+    "tendencia": 0.513,
+    "tendencia_15": 0.5424
+  },
+  "unidad_metricas": "°C (temperatura media anual por celda)",
   "nombre": "PUE futuro: proyección del clima + modelo físico horario",
+  "filtro_web": [
+    "gasto mensual"
+  ],
   "modelos_comparados": {
     "ingenuo": "Media de los años de entrenamiento",
     "tendencia": "Tendencia lineal (MCO) con todos los años",
@@ -71,6 +86,10 @@
       "max": 1.303
     }
   },
-  "notas": "No hay PUE medidos para entrenar: el PUE sale de un modelo físico con supuestos estándar de un CPD moderno; lo que se valida con datos es la proyección del clima. Las horas se reconstruyen a partir de datos diarios.",
-  "segundos": 134.7
+  "notas": [
+    "No hay PUE medidos para entrenar: el PUE sale de un modelo físico con supuestos estándar de un CPD moderno; lo que se valida con datos es la proyección del clima (métricas en °C).",
+    "La tendencia subestima el calentamiento reciente (sesgo negativo en test): las cifras futuras son prudentes; ver pue_aire_2050_alto.",
+    "Las horas se reconstruyen a partir de datos diarios."
+  ],
+  "segundos": 148.3
 }
