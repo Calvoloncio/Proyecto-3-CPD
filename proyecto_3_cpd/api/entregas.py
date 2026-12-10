@@ -88,6 +88,68 @@ def escenarios_precio() -> dict[str, Any]:
     }
 
 
+@router.get("/E1/resumen")
+def pu_resumen() -> dict[str, Any]:
+    """E1 (Random Forest PU): importancia SHAP, control por tamaño y comparación."""
+    fichero = _carpeta() / "E1" / "metricas.json"
+    if not fichero.exists():
+        raise HTTPException(
+            404,
+            "Falta data/gold/modelos/E1. "
+            "Ejecuta python -m proyecto_3_cpd.modelos.e1_pu",
+        )
+    meta = json.loads(fichero.read_text(encoding="utf-8"))
+    etiquetas = meta.get("etiquetas", {})
+    return {
+        "importancia_shap": [
+            {"variable": col, "etiqueta": etiquetas.get(col, col), **valores}
+            for col, valores in meta.get("importancia_shap", {}).items()
+        ],
+        "control_tamano": meta.get("control_tamano", []),
+        "linea_base": meta.get("linea_base"),
+        "modelo": meta.get("modelo"),
+        "referencia_multicriterio_test": meta.get("referencia_multicriterio_test"),
+        "variables_excluidas": meta.get("variables_excluidas", {}),
+    }
+
+
+@router.get("/E1/{mun_code}")
+def pu_municipio(mun_code: str) -> dict[str, Any]:
+    """E1: parecido de un municipio con los sitios con CPD y sus 3 razones (SHAP)."""
+    if not re.fullmatch(r"\d{5}", mun_code):
+        raise HTTPException(422, "mun_code debe tener 5 dígitos, p. ej. '28079'.")
+    carpeta = _carpeta() / "E1"
+    fichero = carpeta / "predicciones.parquet"
+    if not fichero.exists():
+        raise HTTPException(
+            404,
+            "Falta data/gold/modelos/E1. "
+            "Ejecuta python -m proyecto_3_cpd.modelos.e1_pu",
+        )
+    df = pd.read_parquet(fichero)
+    fila = df[df["mun_code"] == mun_code]
+    if fila.empty:
+        raise HTTPException(404, f"El municipio {mun_code} no está en la entrega E1.")
+    r = fila.iloc[0]
+    meta = json.loads((carpeta / "metricas.json").read_text(encoding="utf-8"))
+    etiquetas = meta.get("etiquetas", {})
+    return {
+        "mun_code": mun_code,
+        "prob_cpd_pu": float(r["prob_cpd_pu"]),
+        "puesto": int(r["puesto_pu"]),
+        "de": len(df),
+        "n_cpd_existentes": int(r["n_cpd_existentes"]),
+        "razones": [
+            {
+                "variable": str(r[f"razon_{i}"]),
+                "etiqueta": etiquetas.get(str(r[f"razon_{i}"]), str(r[f"razon_{i}"])),
+                "shap": float(r[f"shap_{i}"]),
+            }
+            for i in (1, 2, 3)
+        ],
+    }
+
+
 @router.get("/C1/{mun_code}")
 def alquiler_municipio(mun_code: str) -> dict[str, Any]:
     """Alquiler €/m² de un municipio (C1): dato real o imputado por el modelo."""

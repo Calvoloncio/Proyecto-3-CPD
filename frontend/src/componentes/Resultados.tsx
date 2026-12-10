@@ -79,6 +79,7 @@ const NOMBRE_FILTRO: Record<string, [string, string]> = {
   alquiler: ['Alquiler', 'Rent'],
   estres_hidrico: ['Estrés hídrico', 'Water stress'],
   fibra: ['Fibra', 'Fibre'],
+  latencia: ['Latencia', 'Latency'],
   poblacion: ['Población', 'Population'],
 }
 

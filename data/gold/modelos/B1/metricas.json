@@ -1,0 +1,287 @@
+{
+  "id": "B1",
+  "fecha_entrenamiento": "2026-12-10T17:41:44",
+  "semilla": 42,
+  "reparto": "60/20/20",
+  "periodos": {
+    "train": "1990-01 a 2012-01",
+    "val": "2012-02 a 2019-06",
+    "test": "2019-07 a 2026-11"
+  },
+  "validacion_mae_pp": {
+    "ets": 9.671,
+    "ingenuo": 10.689,
+    "sarima": 7.879
+  },
+  "test": {
+    "modelo": {
+      "n": 1344,
+      "mae": 6.5332,
+      "rmse": 9.2015,
+      "r2": 0.817,
+      "mape_pct": 12.5942
+    },
+    "linea_base": {
+      "n": 1344,
+      "mae": 10.4947,
+      "rmse": 13.564,
+      "r2": 0.6024,
+      "mape_pct": 20.3453
+    },
+    "cuencas_que_ganan_a_la_linea_base": 15,
+    "por_cuenca": [
+      {
+        "cuenca": "Cantábrico Occidental",
+        "modelo": "sarima",
+        "mae_test": 5.84,
+        "mae_test_ingenuo": 9.26
+      },
+      {
+        "cuenca": "Cantábrico Oriental",
+        "modelo": "sarima",
+        "mae_test": 5.01,
+        "mae_test_ingenuo": 6.87
+      },
+      {
+        "cuenca": "Cuenca Mediterránea Andaluza",
+        "modelo": "sarima",
+        "mae_test": 6.21,
+        "mae_test_ingenuo": 11.02
+      },
+      {
+        "cuenca": "Cuencas Internas de Cataluña",
+        "modelo": "sarima",
+        "mae_test": 12.1,
+        "mae_test_ingenuo": 22.7
+      },
+      {
+        "cuenca": "Cuencas Internas del País Vasco",
+        "modelo": "sarima",
+        "mae_test": 6.11,
+        "mae_test_ingenuo": 8.64
+      },
+      {
+        "cuenca": "Duero",
+        "modelo": "sarima",
+        "mae_test": 6.96,
+        "mae_test_ingenuo": 12.48
+      },
+      {
+        "cuenca": "Ebro",
+        "modelo": "sarima",
+        "mae_test": 7.38,
+        "mae_test_ingenuo": 11.98
+      },
+      {
+        "cuenca": "Galicia Costa",
+        "modelo": "sarima",
+        "mae_test": 7.9,
+        "mae_test_ingenuo": 8.93
+      },
+      {
+        "cuenca": "Guadalete-Barbate",
+        "modelo": "sarima",
+        "mae_test": 6.47,
+        "mae_test_ingenuo": 12.76
+      },
+      {
+        "cuenca": "Guadalquivir",
+        "modelo": "sarima",
+        "mae_test": 5.65,
+        "mae_test_ingenuo": 10.36
+      },
+      {
+        "cuenca": "Guadiana",
+        "modelo": "sarima",
+        "mae_test": 4.6,
+        "mae_test_ingenuo": 9.89
+      },
+      {
+        "cuenca": "Júcar",
+        "modelo": "ets",
+        "mae_test": 4.7,
+        "mae_test_ingenuo": 6.48
+      },
+      {
+        "cuenca": "Miño - Sil",
+        "modelo": "sarima",
+        "mae_test": 8.38,
+        "mae_test_ingenuo": 12.08
+      },
+      {
+        "cuenca": "Segura",
+        "modelo": "ets",
+        "mae_test": 7.89,
+        "mae_test_ingenuo": 7.69
+      },
+      {
+        "cuenca": "Tajo",
+        "modelo": "sarima",
+        "mae_test": 5.64,
+        "mae_test_ingenuo": 9.84
+      },
+      {
+        "cuenca": "Tinto, Odiel y Piedras",
+        "modelo": "sarima",
+        "mae_test": 3.69,
+        "mae_test_ingenuo": 6.93
+      }
+    ]
+  },
+  "nombre": "Sequía y embalses: reservas por cuenca + SPI-12 + Aqueduct",
+  "modelos_comparados": {
+    "ingenuo": "Repetir los últimos 12 meses (ingenuo estacional)",
+    "sarima": "SARIMA(1,0,1)(0,1,1)12",
+    "ets": "Holt-Winters (tendencia amortiguada, estacionalidad aditiva)"
+  },
+  "modelo_por_cuenca": {
+    "Cantábrico Occidental": "sarima",
+    "Cantábrico Oriental": "sarima",
+    "Cuenca Mediterránea Andaluza": "sarima",
+    "Cuencas Internas de Cataluña": "sarima",
+    "Cuencas Internas del País Vasco": "sarima",
+    "Duero": "sarima",
+    "Ebro": "sarima",
+    "Galicia Costa": "sarima",
+    "Guadalete-Barbate": "sarima",
+    "Guadalquivir": "sarima",
+    "Guadiana": "sarima",
+    "Júcar": "ets",
+    "Miño - Sil": "sarima",
+    "Segura": "ets",
+    "Tajo": "sarima",
+    "Tinto, Odiel y Piedras": "sarima"
+  },
+  "umbral_reservas_pct": 40.0,
+  "simulaciones": 1000,
+  "pesos_indice": {
+    "reservas": 0.4,
+    "sequia": 0.3,
+    "aqueduct": 0.3
+  },
+  "municipios_por_fuente": {
+    "reservas_cuenca": 7990,
+    "spi_climatologico": 141
+  },
+  "municipios_por_nivel": {
+    "medio": 5728,
+    "bajo": 2099,
+    "alto": 304
+  },
+  "cuencas_hoy": [
+    {
+      "cuenca": "Segura",
+      "modelo_cuenca": "ets",
+      "pct_llenado_ultimo": 47.46,
+      "prob_reservas_bajo_40": 0.423,
+      "pct_meses_bajo_40_desde_1990": 75.8
+    },
+    {
+      "cuenca": "Duero",
+      "modelo_cuenca": "sarima",
+      "pct_llenado_ultimo": 43.32,
+      "prob_reservas_bajo_40": 0.368,
+      "pct_meses_bajo_40_desde_1990": 5.4
+    },
+    {
+      "cuenca": "Júcar",
+      "modelo_cuenca": "ets",
+      "pct_llenado_ultimo": 52.07,
+      "prob_reservas_bajo_40": 0.32,
+      "pct_meses_bajo_40_desde_1990": 56.4
+    },
+    {
+      "cuenca": "Tajo",
+      "modelo_cuenca": "sarima",
+      "pct_llenado_ultimo": 50.92,
+      "prob_reservas_bajo_40": 0.302,
+      "pct_meses_bajo_40_desde_1990": 8.8
+    },
+    {
+      "cuenca": "Ebro",
+      "modelo_cuenca": "sarima",
+      "pct_llenado_ultimo": 44.52,
+      "prob_reservas_bajo_40": 0.256,
+      "pct_meses_bajo_40_desde_1990": 2.5
+    },
+    {
+      "cuenca": "Galicia Costa",
+      "modelo_cuenca": "sarima",
+      "pct_llenado_ultimo": 44.44,
+      "prob_reservas_bajo_40": 0.187,
+      "pct_meses_bajo_40_desde_1990": 0.9
+    },
+    {
+      "cuenca": "Miño - Sil",
+      "modelo_cuenca": "sarima",
+      "pct_llenado_ultimo": 48.51,
+      "prob_reservas_bajo_40": 0.157,
+      "pct_meses_bajo_40_desde_1990": 0.7
+    },
+    {
+      "cuenca": "Cuenca Mediterránea Andaluza",
+      "modelo_cuenca": "sarima",
+      "pct_llenado_ultimo": 62.35,
+      "prob_reservas_bajo_40": 0.099,
+      "pct_meses_bajo_40_desde_1990": 33.0
+    },
+    {
+      "cuenca": "Guadalquivir",
+      "modelo_cuenca": "sarima",
+      "pct_llenado_ultimo": 68.19,
+      "prob_reservas_bajo_40": 0.067,
+      "pct_meses_bajo_40_desde_1990": 35.7
+    },
+    {
+      "cuenca": "Tinto, Odiel y Piedras",
+      "modelo_cuenca": "sarima",
+      "pct_llenado_ultimo": 59.83,
+      "prob_reservas_bajo_40": 0.055,
+      "pct_meses_bajo_40_desde_1990": 2.7
+    },
+    {
+      "cuenca": "Guadalete-Barbate",
+      "modelo_cuenca": "sarima",
+      "pct_llenado_ultimo": 74.08,
+      "prob_reservas_bajo_40": 0.042,
+      "pct_meses_bajo_40_desde_1990": 27.8
+    },
+    {
+      "cuenca": "Cuencas Internas de Cataluña",
+      "modelo_cuenca": "sarima",
+      "pct_llenado_ultimo": 76.96,
+      "prob_reservas_bajo_40": 0.042,
+      "pct_meses_bajo_40_desde_1990": 17.4
+    },
+    {
+      "cuenca": "Cantábrico Occidental",
+      "modelo_cuenca": "sarima",
+      "pct_llenado_ultimo": 50.52,
+      "prob_reservas_bajo_40": 0.012,
+      "pct_meses_bajo_40_desde_1990": 0.2
+    },
+    {
+      "cuenca": "Guadiana",
+      "modelo_cuenca": "sarima",
+      "pct_llenado_ultimo": 71.48,
+      "prob_reservas_bajo_40": 0.01,
+      "pct_meses_bajo_40_desde_1990": 26.0
+    },
+    {
+      "cuenca": "Cantábrico Oriental",
+      "modelo_cuenca": "sarima",
+      "pct_llenado_ultimo": 50.68,
+      "prob_reservas_bajo_40": 0.007,
+      "pct_meses_bajo_40_desde_1990": 1.4
+    },
+    {
+      "cuenca": "Cuencas Internas del País Vasco",
+      "modelo_cuenca": "sarima",
+      "pct_llenado_ultimo": 71.43,
+      "prob_reservas_bajo_40": 0.003,
+      "pct_meses_bajo_40_desde_1990": 0.0
+    }
+  ],
+  "notas": "El umbral del 40 % es una referencia; cada plan de sequía usa sus propios índices. La cuenca se asigna por los embalses más cercanos y puede fallar cerca de una divisoria. Los pesos del índice son una decisión del equipo, no están calibrados con restricciones reales.",
+  "segundos": 105.9
+}

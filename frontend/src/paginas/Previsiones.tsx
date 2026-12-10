@@ -362,7 +362,7 @@ export default function Previsiones() {
         <section className="tarjeta">
           <h2>{t('Precio de la luz a 20 años: escenarios', 'Electricity price over 20 years: scenarios')}</h2>
           <p className="ayuda">
-            {tr.modelo(escenarios ? escenarios.modelo : undefined)} ·{' '}
+            {tr.modelo(escenarios ? escenarios.modelo.nombre : undefined)} ·{' '}
             {t(
               '10.000 trayectorias simuladas con bloques de 12 meses de errores reales',
               '10,000 simulated paths using 12-month blocks of real errors',

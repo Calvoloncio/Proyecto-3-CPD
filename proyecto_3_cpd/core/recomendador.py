@@ -19,6 +19,17 @@ import pandas as pd
 from proyecto_3_cpd.core import costes, datos, puntuacion
 from proyecto_3_cpd.core.tipos_cpd import PerfilCPD
 
+# Latencia de ida y vuelta (RTT) al punto neutro de Internet (IXP) más cercano.
+# La luz recorre la fibra a unos 200 km/ms y el cable no va en línea recta:
+# se supone un trazado 1,5 veces más largo que la distancia en línea recta.
+VELOCIDAD_FIBRA_KM_MS = 200.0
+FACTOR_RUTA_FIBRA = 1.5
+
+
+def latencia_ixp_ms(dist_km: pd.Series) -> pd.Series:
+    """RTT estimado (ms) desde la distancia en línea recta al IXP más cercano."""
+    return 2 * dist_km * FACTOR_RUTA_FIBRA / VELOCIDAD_FIBRA_KM_MS
+
 
 @dataclass
 class Filtros:
@@ -34,6 +45,7 @@ class Filtros:
     alquiler_max_eur: float | None = None  # vivienda para la plantilla
     estres_hidrico_max: float | None = None  # 0-5
     ftth_min_pct: float | None = None  # % fibra mínimo
+    latencia_max_ms: float | None = None  # RTT máximo al IXP más cercano
     poblacion_min: float | None = None
 
 
@@ -70,6 +82,7 @@ def _condiciones(
     menor("alquiler", m["alquiler_mensual_eur"], f.alquiler_max_eur)
     menor("estres_hidrico", m["estres_hidrico_score"], f.estres_hidrico_max)
     mayor("fibra", m["pct_ftth"], f.ftth_min_pct)
+    menor("latencia", latencia_ixp_ms(m["dist_ixp_km"]), f.latencia_max_ms)
     mayor("poblacion", m["poblacion"], f.poblacion_min)
     return conds
 
@@ -133,6 +146,7 @@ def evaluar(
             "retorno_anios": c.retorno_anios.round(1),
             "van_eur": c.van_eur.round(0),
             "cobertura_red": cobertura.round(3),
+            "latencia_ixp_ms": latencia_ixp_ms(m["dist_ixp_km"]).round(2),
             "n_filtros": len(conds),
             "n_cumplidos": cumple.sum(axis=1).astype(int),
             "distancia_filtros": distancia.sum(axis=1).round(3),
