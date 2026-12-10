@@ -32,7 +32,7 @@ interface Alquiler {
   error_log_sd: number | null
 }
 
-const UNIDAD: Record<string, string> = { C1: '€/m²', A3: '€/MWh' }
+const UNIDAD: Record<string, string> = { C1: '€/m²', A3: '€/MWh', A4: '€/MWh' }
 
 async function obtener<T>(url: string): Promise<T> {
   const r = await fetch(url)
