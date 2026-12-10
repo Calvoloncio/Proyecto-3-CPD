@@ -14,11 +14,12 @@ import time
 from collections.abc import Callable
 from typing import Any
 
-from proyecto_3_cpd.modelos import a1_demanda, a3_precio
+from proyecto_3_cpd.modelos import a1_demanda, a3_precio, d6_montecarlo
 
 MODELOS: dict[str, Callable[..., dict[str, Any]]] = {
     "A1": a1_demanda.entrenar,
     "A3": a3_precio.entrenar,
+    "D6": d6_montecarlo.entrenar,
 }
 
 

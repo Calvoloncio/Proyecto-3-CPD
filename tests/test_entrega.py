@@ -102,6 +102,20 @@ def test_metricas_ignora_nulos_y_calcula_mae() -> None:
     assert m["n"] == 2 and m["mae"] == 2
 
 
+# --- Montecarlo D6 -------------------------------------------------------------
+
+
+def test_d6_triangular_respeta_el_intervalo_y_la_moda() -> None:
+    from proyecto_3_cpd.modelos import d6_montecarlo
+
+    rng = np.random.default_rng(42)
+    muestra = d6_montecarlo._triangular(rng, 50.0, 70.0, 90.0)
+    assert muestra.shape == (d6_montecarlo.N_SIMULACIONES,)
+    assert muestra.min() >= 50.0
+    assert muestra.max() <= 90.0
+    assert 60.0 < muestra.mean() < 80.0
+
+
 # --- Validación y entrega -------------------------------------------------------
 
 
