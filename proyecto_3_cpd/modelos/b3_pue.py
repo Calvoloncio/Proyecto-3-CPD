@@ -189,25 +189,35 @@ def validar_clima(anual: pd.DataFrame) -> tuple[str, pd.DataFrame, dict[str, Any
     backtest = pd.concat(
         [en_val.assign(tramo="val"), en_test.assign(tramo="test")], ignore_index=True
     )
+    sesgo = round(float((test_elegido["pred"] - test_elegido["real"]).mean()), 4)
+    # Mismo formato que el resto de entregas: la web lee modelo/linea_base .test
     metricas = {
+        "tipo_validacion": "60/20/20 temporal por años (split_temporal_60_20_20)",
         "periodos": {
             "train": f"{train['anio'].min()}-{train['anio'].max()}",
             "val": f"{val['anio'].min()}-{val['anio'].max()}",
             "test": f"{test['anio'].min()}-{test['anio'].max()}",
         },
-        "mae_validacion_c": mae_val,
-        "modelo_elegido": elegido,
-        "test": {
-            "modelo": entrega.metricas_regresion(
-                test_elegido["real"], test_elegido["pred"]
-            ),
-            "linea_base": entrega.metricas_regresion(
+        "modelo": {
+            "nombre": f"{NOMBRES[elegido]} del clima + PUE físico horario",
+            "id_clima": elegido,
+            "val": {"mae": mae_val[elegido]},
+            "test": {
+                **entrega.metricas_regresion(
+                    test_elegido["real"], test_elegido["pred"]
+                ),
+                "sesgo": sesgo,
+            },
+        },
+        "linea_base": {
+            "nombre": NOMBRES["ingenuo"],
+            "val": {"mae": mae_val["ingenuo"]},
+            "test": entrega.metricas_regresion(
                 test_ingenuo["real"], test_ingenuo["pred"]
             ),
-            "sesgo_c": round(
-                float((test_elegido["pred"] - test_elegido["real"]).mean()), 4
-            ),
         },
+        "comparacion_validacion_mae": mae_val,
+        "unidad_metricas": "°C (temperatura media anual por celda)",
     }
     return elegido, backtest, metricas
 
@@ -292,7 +302,10 @@ def entrenar() -> tuple[pd.DataFrame, dict[str, Any], pd.DataFrame]:
         .reset_index()
     )
     elegido, backtest, metricas = validar_clima(anual)
-    print(f"  modelo de clima elegido en validación: {elegido} · {metricas['test']}")
+    print(
+        f"  clima elegido en validación: {elegido} · test {metricas['modelo']['test']}"
+        f" · base {metricas['linea_base']['test']}"
+    )
     tend = tendencias(anual, elegido)
 
     print("  curvas de PUE por celda (~2 min)")
@@ -338,6 +351,7 @@ def entrenar() -> tuple[pd.DataFrame, dict[str, Any], pd.DataFrame]:
     metricas.update(
         {
             "nombre": "PUE futuro: proyección del clima + modelo físico horario",
+            "filtro_web": ["gasto mensual"],
             "modelos_comparados": NOMBRES,
             "horizonte_pue_estimado": f"clima de {HORIZONTE} (vida útil 2026-2040)",
             "supuestos": {
@@ -357,12 +371,14 @@ def entrenar() -> tuple[pd.DataFrame, dict[str, Any], pd.DataFrame]:
                 }
                 for c in ("pue_estimado", "dias_free_cooling", "pue_aire_2050")
             },
-            "notas": (
+            "notas": [
                 "No hay PUE medidos para entrenar: el PUE sale de un modelo físico "
                 "con supuestos estándar de un CPD moderno; lo que se valida con datos "
-                "es la proyección del clima. Las horas se reconstruyen a partir de "
-                "datos diarios."
-            ),
+                "es la proyección del clima (métricas en °C).",
+                "La tendencia subestima el calentamiento reciente (sesgo negativo en "
+                "test): las cifras futuras son prudentes; ver pue_aire_2050_alto.",
+                "Las horas se reconstruyen a partir de datos diarios.",
+            ],
             "segundos": round(time.time() - t0, 1),
         }
     )
