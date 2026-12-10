@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Area, Bar, BarChart, CartesianGrid, Cell, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { api, fmt } from '../api'
 import { useIdioma, useTraducciones } from '../idioma'
+import { COLOR } from './color'
 
 const TT = { background: '#0f172a', border: '1px solid #1e293b', borderRadius: 8 }
 
@@ -361,7 +362,7 @@ function PuModelo() {
             <Tooltip contentStyle={TT} formatter={(v) => fmt.n(Number(v), 4)} />
             <Bar dataKey="media_abs" radius={[0, 4, 4, 0]}>
               {shap.map((d) => (
-                <Cell key={d.variable} fill={d.sentido >= 0 ? '#34d399' : '#f87171'} />
+                <Cell key={d.variable} fill={d.sentido >= 0 ? COLOR.bien : COLOR.mal} />
               ))}
             </Bar>
           </BarChart>

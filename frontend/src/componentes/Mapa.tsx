@@ -16,7 +16,7 @@ import { api, fmt } from '../api'
 import type { Capa, FilaRanking, Movilidad, PuntoCapa } from '../api'
 import { useEstado } from '../estado'
 import { useIdioma } from '../idioma'
-import { GRIS_DESCARTADO, rampa } from './color'
+import { colorCapa, GRIS_DESCARTADO, rampa } from './color'
 import type { RGB } from './color'
 
 // Mapa base sin etiquetas: los nombres de las ciudades se pintan con deck.gl por
@@ -593,8 +593,8 @@ export default function Mapa({ capasActivas, modo3d, margenIzq = 380, margenDer 
           getPosition: (p) => [p.lon, p.lat],
           getRadius: def.radio,
           radiusUnits: 'pixels',
-          getFillColor: [...def.color, 120],
-          getLineColor: [...def.color, 230],
+          getFillColor: [...colorCapa(def.nombre, def.color), 120],
+          getLineColor: [...colorCapa(def.nombre, def.color), 230],
           stroked: true,
           lineWidthMinPixels: 1,
         }),

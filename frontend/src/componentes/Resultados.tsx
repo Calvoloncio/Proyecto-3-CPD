@@ -20,7 +20,7 @@ import type { FilaRanking } from '../api'
 import { useEstado } from '../estado'
 import { useIdioma, useTraducciones } from '../idioma'
 import AporteModelos from './AporteModelos'
-import { COLOR_DIMENSION, rampa, rgb } from './color'
+import { COLOR_DIMENSION, COLORES_REPARTO, rampa, rgb } from './color'
 
 // Número que se anima hasta su valor (cuenta rápida)
 export function Contador({ valor, decimales = 0, formato }: { valor: number; decimales?: number; formato?: (v: number) => string }) {
@@ -315,7 +315,7 @@ export function PanelFicha() {
 export function BarraReparto({ partes }: { partes: Record<string, number> }) {
   const tr = useTraducciones()
   const total = Object.values(partes).reduce((a, b) => a + b, 0) || 1
-  const colores = ['#fbbf24', '#60a5fa', '#a78bfa', '#f472b6', '#34d399']
+  const colores = COLORES_REPARTO
   return (
     <div className="reparto">
       <div className="reparto-barra">
