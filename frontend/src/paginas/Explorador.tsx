@@ -1,12 +1,15 @@
 // Página principal: mapa a pantalla completa con paneles flotantes.
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { fmt } from '../api'
 import { useEstado } from '../estado'
 import { useIdioma } from '../idioma'
-import Mapa, { CAPAS_PUNTOS } from '../componentes/Mapa'
-import { GRADIENTE_CSS, GRIS_DESCARTADO, rgb } from '../componentes/color'
+import { CAPAS_PUNTOS } from '../componentes/capasPuntos'
+import { colorCapa, gradienteCss, GRIS_DESCARTADO, rgb } from '../componentes/color'
 import { PanelEscenario, PanelFiltros, ParametrosCPD, Seccion, SelectorTipo } from '../componentes/Controles'
 import { Buscador, PanelFicha, Ranking } from '../componentes/Resultados'
+
+// El mapa (MapLibre + deck.gl, ~2 MB) se descarga aparte: los paneles salen antes
+const Mapa = lazy(() => import('../componentes/Mapa'))
 
 export default function Explorador() {
   const { evaluacion, seleccionado, cargando, filtros } = useEstado()
@@ -25,6 +28,7 @@ export default function Explorador() {
     filtros.ftth_min_pct,
     filtros.latencia_max_ms,
     filtros.poblacion_min,
+    filtros.nota_min,
   ].filter((v) => v != null).length + (filtros.ccaa.length || filtros.provincias.length ? 1 : 0)
 
   // Al elegir un municipio (en el mapa o el buscador) se vuelve a abrir su ficha
@@ -36,7 +40,9 @@ export default function Explorador() {
 
   return (
     <div className={`explorador ${panelAbierto ? '' : 'izq-plegado'} ${derAbierto ? '' : 'der-plegado'}`}>
-      <Mapa capasActivas={capas} modo3d={modo3d} margenIzq={panelAbierto ? 380 : 40} margenDer={derAbierto ? 420 : 60} />
+      <Suspense fallback={<div className="mapa-cargando" />}>
+        <Mapa capasActivas={capas} modo3d={modo3d} margenIzq={panelAbierto ? 380 : 40} margenDer={derAbierto ? 420 : 60} />
+      </Suspense>
 
       <aside className={`panel panel-izq ${panelAbierto ? '' : 'plegado'}`}>
         <button
@@ -83,7 +89,7 @@ export default function Explorador() {
         <div className="leyenda-titulo">
           {t('Puntuación de viabilidad', 'Viability score')} {cargando && <span className="punto-carga" />}
         </div>
-        <div className="leyenda-barra" style={{ background: GRADIENTE_CSS }} />
+        <div className="leyenda-barra" style={{ background: gradienteCss() }} />
         <div className="leyenda-escala">
           <span>{t('peor', 'worse')}</span>
           <span>{t('media', 'mean')} {fmt.n(evaluacion?.resumen.puntuacion_media, 1)}</span>
@@ -98,7 +104,7 @@ export default function Explorador() {
         <div className="leyenda-capas">
           {CAPAS_PUNTOS.map((c) => (
             <button key={c.nombre} className={capas.includes(c.nombre) ? 'activo' : ''} onClick={() => alternar(c.nombre)}>
-              <i style={{ background: rgb(c.color) }} />
+              <i style={{ background: rgb(colorCapa(c.nombre, c.color)) }} />
               {t(c.titulo, c.tituloEn)}
             </button>
           ))}

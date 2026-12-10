@@ -21,12 +21,11 @@ import type { Ficha } from '../api'
 import { useEstado } from '../estado'
 import { useIdioma, useTraducciones } from '../idioma'
 import type { Dimension } from '../api'
-import { COLOR_DIMENSION } from '../componentes/color'
+import { COLOR_DIMENSION, COLOR_REFRIGERACION as COLOR_REFRI } from '../componentes/color'
 import { Deslizador } from '../componentes/Controles'
 
 const TT = { background: '#0f172a', border: '1px solid #1e293b', borderRadius: 8 }
 const EXTRA_TIER: Record<number, number> = { 1: 0, 2: 0.01, 3: 0.03, 4: 0.06 }
-const COLOR_REFRI: Record<string, string> = { aire: '#f87171', evaporativa: '#60a5fa', adiabatica: '#fbbf24', inmersion: '#2dd4bf' }
 
 function Tex({ f, bloque = true }: { f: string; bloque?: boolean }) {
   const html = useMemo(() => katex.renderToString(f, { displayMode: bloque, throwOnError: false }), [f, bloque])
@@ -55,7 +54,7 @@ export default function Formulas() {
   const tr = useTraducciones()
 
   useEffect(() => {
-    api.ficha({ tipo: 'hyperscale', cambios: {}, escenario: { factor_precio_luz: 1, incremento_temp_c: 0 }, mun_code: '15031' }).then(setEjemplo)
+    api.ficha({ tipo: 'hyperscale', cambios: {}, escenario: { factor_precio_luz: 1, incremento_temp_c: 0, usar_modelos: false }, mun_code: '15031', aporte_modelos: false }).then(setEjemplo)
   }, [])
 
   const datosPue = useMemo(() => {

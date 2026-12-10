@@ -20,6 +20,7 @@ import { useEstado } from '../estado'
 import { useIdioma, useTraducciones } from '../idioma'
 import { PanelEscenario, ParametrosCPD, Seccion, SelectorTipo } from '../componentes/Controles'
 import { Anillo, BarraReparto, Buscador, Contador } from '../componentes/Resultados'
+import { COLOR } from '../componentes/color'
 
 const TT = { background: '#0f172a', border: '1px solid #1e293b', borderRadius: 8 }
 
@@ -61,8 +62,8 @@ export default function Simulador() {
     let vivo = true
     Promise.all(
       casos.flatMap(([, cb, eb, ca, ea]) => [
-        api.ficha({ tipo, cambios: { ...cambios, ...cb }, escenario: { ...escenario, ...eb }, mun_code: seleccionado }),
-        api.ficha({ tipo, cambios: { ...cambios, ...ca }, escenario: { ...escenario, ...ea }, mun_code: seleccionado }),
+        api.ficha({ tipo, cambios: { ...cambios, ...cb }, escenario: { ...escenario, ...eb }, mun_code: seleccionado, aporte_modelos: false }),
+        api.ficha({ tipo, cambios: { ...cambios, ...ca }, escenario: { ...escenario, ...ea }, mun_code: seleccionado, aporte_modelos: false }),
       ]),
     ).then((rs) => {
       if (!vivo) return
@@ -99,7 +100,7 @@ export default function Simulador() {
   // El mismo municipio con cada tipo de CPD
   useEffect(() => {
     if (!seleccionado || !tipos) return
-    Promise.all(tipos.tipos.map((t) => api.ficha({ tipo: t.clave, cambios: {}, escenario, mun_code: seleccionado }))).then(setPorTipo)
+    Promise.all(tipos.tipos.map((t) => api.ficha({ tipo: t.clave, cambios: {}, escenario, mun_code: seleccionado, aporte_modelos: false }))).then(setPorTipo)
   }, [seleccionado, tipos, escenario])
 
   const c = ficha?.costes
@@ -165,7 +166,7 @@ export default function Simulador() {
                     <ReferenceLine y={0} stroke="#94a3b8" />
                     <Bar dataKey="flujo" name={t('Caja del año', 'Cash in the year')}>
                       {c.flujos.map((f) => (
-                        <Cell key={f.anio} fill={f.flujo < 0 ? '#f87171' : '#334155'} />
+                        <Cell key={f.anio} fill={f.flujo < 0 ? COLOR.mal : '#334155'} />
                       ))}
                     </Bar>
                     <Line dataKey="acumulado" name={t('Acumulado', 'Cumulative')} stroke="#2dd4bf" strokeWidth={2.5} dot={false} />
@@ -195,7 +196,7 @@ export default function Simulador() {
                           return [fmt.eur(Number(v)), n === 'bajo' ? s.etiquetaBajo : s.etiquetaAlto]
                         }}
                       />
-                      <Bar dataKey="bajo" fill="#f87171" radius={3} />
+                      <Bar dataKey="bajo" fill={COLOR.mal} radius={3} />
                       <Bar dataKey="alto" fill="#2dd4bf" radius={3} />
                     </BarChart>
                   </ResponsiveContainer>

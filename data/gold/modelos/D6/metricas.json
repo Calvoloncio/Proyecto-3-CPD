@@ -5,34 +5,49 @@
   "reparto": "60/20/20",
   "nombre": "Montecarlo del VAN",
   "objetivo": "Distribución del VAN y probabilidad de VAN positivo por municipio",
+  "filtro_web": [
+    "inversión",
+    "retorno"
+  ],
   "modelo": {
     "nombre": "Montecarlo de costes del perfil hyperscale",
-    "n_simulaciones": 10000
+    "n_simulaciones": 10000,
+    "resultado": {
+      "prob_van_positivo_media": 0.8894,
+      "pct_municipios_prob_80": 97.87,
+      "van_p50_mediana_meur": 99.2,
+      "anios_retorno_mediana": 8.6
+    }
   },
   "linea_base": {
     "nombre": "VAN determinista existente (mismos costes sin muestreo)",
     "test": "No aplica: simulación de riesgo"
   },
   "tipo_validacion": "Backtest no aplicable; análisis de sensibilidad por percentiles",
+  "entregas_usadas": [
+    "A3",
+    "A4",
+    "B3",
+    "C1"
+  ],
   "variables": [
-    "precio de la luz A3",
-    "factor industrial A4 aproximado",
-    "PUE del perfil y clima",
+    "precio spot de A3 × factor industrial de A4",
+    "PUE de B3 (clima 2026-2040) + redundancia del tier",
     "alquiler C1",
     "ocupación",
     "CAPEX"
   ],
   "hipotesis": {
     "perfil": "hyperscale",
-    "desviacion_precio_industrial": 0.07,
+    "precio": "lognormal con mediana P50 y P10/P90 como percentiles",
     "desviacion_pue": 0.05,
     "desviacion_ocupacion": 0.08,
     "desviacion_log_capex": 0.12,
     "metros_cuadrados_por_persona_alquiler": 25.0
   },
   "limites": [
-    "A4 aún no aporta factor entrenado: se usa ±7 % alrededor de 1.",
-    "B3 aún no aporta PUE futuro: se muestrea alrededor del PUE climático base.",
-    "C1 se usa si existe; si no, se usa el alquiler municipal disponible."
+    "Sin backtest: no hay VAN reales de CPD españoles con los que comparar.",
+    "Las incertidumbres de precio, PUE, ocupación y CAPEX se suponen independientes.",
+    "El factor industrial de A4 supone peajes, cargos e impuestos como en 2015-2025."
   ]
 }

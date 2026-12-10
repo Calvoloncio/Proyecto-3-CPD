@@ -58,6 +58,9 @@ Para un modelo que no esté en la tabla, **añadirlo a `CONTRATO` en `entrega.py
 | B3 · PUE futuro | Lukas | `proyecto_3_cpd/modelos/b3_pue.py` · [docs/B3_pue.md](B3_pue.md) | Entregado |
 | B1 · Sequía y embalses | Lukas | `proyecto_3_cpd/modelos/b1_sequia.py` · [docs/B1_sequia.md](B1_sequia.md) | Entregado |
 
+El motor de la web lee las entregas con `proyecto_3_cpd/core/modelos_grupo.py` (ver el
+README, «Modelos dentro del motor»).
+
 Las carpetas de `data/gold/modelos/` que empiezan por `_` no son entregas: `tabla_final` y la web no las leen.
 
 ## Tabla final

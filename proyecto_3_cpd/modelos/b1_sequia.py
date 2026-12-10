@@ -197,24 +197,38 @@ def validar(
             }
         )
     mes = pd.offsets.MonthBegin(1)
+    v_mod = v[v["elegido"]]
+    v_base = v[v["modelo"] == "ingenuo"]
+    # Mismo formato que el resto de entregas: la web lee modelo/linea_base .test
     metricas = {
+        "tipo_validacion": (
+            "60/20/20 temporal por meses (split_temporal_60_20_20), "
+            "previsiones a 12 meses con origen móvil"
+        ),
         "periodos": {
             "train": f"{train['fecha'].min():%Y-%m} a {f1 - mes:%Y-%m}",
             "val": f"{f1:%Y-%m} a {f2 - mes:%Y-%m}",
             "test": f"{f2:%Y-%m} a {test['fecha'].max():%Y-%m}",
         },
-        "validacion_mae_pp": {
-            m: round(float(np.mean(np.abs(g["real"] - g["pred"]))), 3)
-            for m, g in v.groupby("modelo")
-        },
-        "test": {
-            "modelo": entrega.metricas_regresion(t_mod["real"], t_mod["pred"]),
-            "linea_base": entrega.metricas_regresion(t_base["real"], t_base["pred"]),
+        "modelo": {
+            "nombre": "SARIMA u Holt-Winters, elegido por cuenca en validación",
+            "val": entrega.metricas_regresion(v_mod["real"], v_mod["pred"]),
+            "test": entrega.metricas_regresion(t_mod["real"], t_mod["pred"]),
             "cuencas_que_ganan_a_la_linea_base": int(
                 sum(c["mae_test"] < c["mae_test_ingenuo"] for c in por_cuenca)
             ),
-            "por_cuenca": por_cuenca,
         },
+        "linea_base": {
+            "nombre": NOMBRES["ingenuo"],
+            "val": entrega.metricas_regresion(v_base["real"], v_base["pred"]),
+            "test": entrega.metricas_regresion(t_base["real"], t_base["pred"]),
+        },
+        "comparacion_validacion_mae": {
+            m: round(float(np.mean(np.abs(g["real"] - g["pred"]))), 3)
+            for m, g in v.groupby("modelo")
+        },
+        "por_cuenca": por_cuenca,
+        "unidad_metricas": "puntos de % de llenado de los embalses",
     }
     return elegidos, bt, metricas
 
@@ -377,7 +391,7 @@ def entrenar() -> tuple[pd.DataFrame, dict[str, Any], pd.DataFrame, pd.DataFrame
     series = serie_cuencas()
     elegidos, backtest, metricas = validar(series)
     print(
-        f"  test: {metricas['test']['modelo']} · base {metricas['test']['linea_base']}"
+        f"  test: {metricas['modelo']['test']} · base {metricas['linea_base']['test']}"
     )
     resumen, prevision = simular(series, elegidos)
     meteo = spi_celdas()
@@ -415,6 +429,7 @@ def entrenar() -> tuple[pd.DataFrame, dict[str, Any], pd.DataFrame, pd.DataFrame
     metricas.update(
         {
             "nombre": "Sequía y embalses: reservas por cuenca + SPI-12 + Aqueduct",
+            "filtro_web": ["riesgo"],
             "modelos_comparados": NOMBRES,
             "modelo_por_cuenca": elegidos,
             "umbral_reservas_pct": UMBRAL,
@@ -429,12 +444,15 @@ def entrenar() -> tuple[pd.DataFrame, dict[str, Any], pd.DataFrame, pd.DataFrame
             "cuencas_hoy": resumen.sort_values(
                 "prob_reservas_bajo_40", ascending=False
             ).to_dict(orient="records"),
-            "notas": (
+            "notas": [
+                "Las métricas son del % de llenado de los embalses, en puntos de %.",
                 "El umbral del 40 % es una referencia; cada plan de sequía usa sus "
-                "propios índices. La cuenca se asigna por los embalses más cercanos y "
-                "puede fallar cerca de una divisoria. Los pesos del índice son una "
-                "decisión del equipo, no están calibrados con restricciones reales."
-            ),
+                "propios índices.",
+                "La cuenca se asigna por los embalses más cercanos y puede fallar "
+                "cerca de una divisoria.",
+                "Los pesos del índice son una decisión del equipo, no están "
+                "calibrados con restricciones reales.",
+            ],
             "segundos": round(time.time() - t0, 1),
         }
     )

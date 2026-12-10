@@ -19,6 +19,8 @@
   --aviso: #fbbf24;
   --mal: #f87171;
   --bien: #34d399;
+  --mal-fondo: rgba(248, 113, 113, 0.07);
+  --bien-fondo: rgba(52, 211, 153, 0.07);
   --radio: 14px;
   --sombra: 0 18px 50px -12px rgba(0, 0, 0, 0.65), 0 0 0 1px var(--borde);
   --curva: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -287,8 +289,8 @@ select:focus, .campo input:focus, .buscador input:focus { border-color: var(--ac
 .sub { font-size: 11px; text-transform: uppercase; letter-spacing: 0.09em; color: var(--texto-3); margin: 14px 0 8px; }
 .rasgos { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .rasgos li { display: flex; align-items: center; gap: 9px; font-size: 12.5px; padding: 8px 10px; border-radius: 9px; line-height: 1.4; }
-.rasgos.fuertes li { background: rgba(52, 211, 153, 0.07); border-left: 2px solid var(--bien); }
-.rasgos.debiles li { background: rgba(248, 113, 113, 0.07); border-left: 2px solid var(--mal); }
+.rasgos.fuertes li { background: var(--bien-fondo); border-left: 2px solid var(--bien); }
+.rasgos.debiles li { background: var(--mal-fondo); border-left: 2px solid var(--mal); }
 .rasgos i { width: 7px; height: 7px; border-radius: 50%; flex: none; }
 .rasgos span { flex: 1; }
 .rasgos em { font-style: normal; font-size: 11px; color: var(--texto-3); }
@@ -460,3 +462,41 @@ select:focus, .campo input:focus, .buscador input:focus { border-color: var(--ac
 .revision .tarjeta-cab { flex-wrap: wrap; gap: 8px 16px; }
 .revision .fila-botones { flex-wrap: nowrap; }
 .revision .fila-botones button { white-space: nowrap; flex: 0 0 auto; }
+
+/* Escenarios de los modelos del grupo y pestaña «Modelos» de la ficha */
+.etiqueta-mini { display: block; font-size: 11px; color: var(--texto-3, #64748b); margin: 10px 0 4px; text-transform: uppercase; letter-spacing: 0.05em; }
+.tabla-aporte { width: 100%; border-collapse: collapse; font-size: 12.5px; margin: 6px 0 12px; }
+.tabla-aporte th, .tabla-aporte td { padding: 5px 6px; border-bottom: 1px solid rgba(255, 255, 255, 0.06); text-align: right; }
+.tabla-aporte th:first-child, .tabla-aporte td:first-child { text-align: left; }
+.tabla-aporte td.cambio-bien { color: var(--bien); }
+.tabla-aporte td.cambio-bien::after { content: ' ▲'; font-size: 9px; }
+.tabla-aporte td.cambio-mal { color: var(--mal); }
+.tabla-aporte td.cambio-mal::after { content: ' ▼'; font-size: 9px; }
+.chip-modelo { display: inline-block; font-size: 10.5px; padding: 1px 6px; border-radius: 999px; background: rgba(45, 212, 191, 0.12); color: #5eead4; margin-left: 6px; font-weight: 600; }
+.aporte { border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; padding: 10px 12px; margin: 8px 0; }
+.aporte h4 { margin: 0 0 6px; font-size: 13px; }
+.aporte p { margin: 4px 0; font-size: 12.5px; color: var(--texto-2); }
+.rango-van { position: relative; height: 10px; border-radius: 999px; background: rgba(148, 163, 184, 0.18); margin: 10px 0 4px; }
+.rango-van span { position: absolute; top: 0; bottom: 0; border-radius: 999px; background: linear-gradient(90deg, var(--mal), var(--aviso), var(--bien)); }
+.rango-van i { position: absolute; top: -3px; width: 2px; height: 16px; background: #f8fafc; }
+.rango-van b { position: absolute; top: -3px; width: 2px; height: 16px; background: rgba(248, 250, 252, 0.45); }
+
+/* Modo daltónico (botón de la cabecera): sin pares rojo/verde. Okabe-Ito:
+   azul = bien, naranja = mal, amarillo = aviso. El acento turquesa pasa a azul cielo. */
+:root[data-daltonico] {
+  --bien: #56b4e9;
+  --mal: #e69f00;
+  --aviso: #f0e442;
+  --bien-fondo: rgba(86, 180, 233, 0.09);
+  --mal-fondo: rgba(230, 159, 0, 0.09);
+}
+.boton-daltonico {
+  display: inline-flex; align-items: center; gap: 6px; margin-right: 10px;
+  padding: 5px 10px; border-radius: 999px; font-size: 12px; font-weight: 600;
+  background: transparent; color: var(--texto-2); border: 1px solid var(--borde);
+}
+.boton-daltonico:hover { color: var(--texto); border-color: var(--borde-fuerte); }
+.boton-daltonico.activo { color: #0b1020; background: #56b4e9; border-color: #56b4e9; }
+
+/* Hueco del mapa mientras se descarga su código */
+.mapa-cargando { position: absolute; inset: 0; background: radial-gradient(ellipse at 45% 50%, #111a2e 0%, var(--fondo) 70%); }

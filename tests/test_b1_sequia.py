@@ -1,5 +1,6 @@
 """Tests del modelo B1 (sequía y embalses). Los sintéticos no necesitan data/."""
 
+import json
 from pathlib import Path
 
 import numpy as np
@@ -73,3 +74,12 @@ def test_entrega_b1_razonable() -> None:
     assert p["prob_sequia"].between(0, 1).all()
     assert p["riesgo_hidrico"].between(0, 100).all()
     assert set(p["prob_sequia_fuente"]) <= {"reservas_cuenca", "spi_climatologico"}
+
+
+@pytest.mark.skipif(not HAY_B1, reason="falta data/gold/modelos/B1")
+def test_metricas_b1_en_formato_comun() -> None:
+    """La tarjeta de la web lee modelo/linea_base.test.mae y tipo_validacion."""
+    m = json.loads((entrega.MODELOS_DIR / "B1" / "metricas.json").read_text("utf-8"))
+    assert m["tipo_validacion"] and m["filtro_web"]
+    assert m["modelo"]["test"]["mae"] < m["linea_base"]["test"]["mae"]
+    assert isinstance(m["notas"], list)

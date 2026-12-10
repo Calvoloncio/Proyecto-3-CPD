@@ -1,5 +1,6 @@
 """Tests del modelo B3 (PUE futuro). Los sintéticos no necesitan data/."""
 
+import json
 from pathlib import Path
 
 import numpy as np
@@ -92,3 +93,12 @@ def test_entrega_b3_razonable() -> None:
     assert p["pue_estimado"].between(1.05, 1.6).all()
     assert p["dias_free_cooling"].between(0, 365).all()
     assert (p["pue_aire_2050"] >= p["pue_aire_actual"] - 1e-9).all()
+
+
+@pytest.mark.skipif(not HAY_B3, reason="falta data/gold/modelos/B3")
+def test_metricas_b3_en_formato_comun() -> None:
+    """La tarjeta de la web lee modelo/linea_base.test.mae y tipo_validacion."""
+    m = json.loads((entrega.MODELOS_DIR / "B3" / "metricas.json").read_text("utf-8"))
+    assert m["tipo_validacion"] and m["filtro_web"]
+    assert m["modelo"]["test"]["mae"] < m["linea_base"]["test"]["mae"]
+    assert isinstance(m["notas"], list)

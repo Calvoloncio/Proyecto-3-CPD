@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react'
 import { BrowserRouter, NavLink, Route, Routes } from 'react-router-dom'
 import { ProveedorEstado, useEstado } from './estado'
 import { ProveedorIdioma, useIdioma, useTraducciones } from './idioma'
+import { BotonDaltonico, ProveedorDaltonico, useDaltonico } from './daltonico'
 import { fmt } from './api'
 import Explorador from './paginas/Explorador'
 
@@ -53,17 +54,18 @@ function Cabecera() {
           </>
         )}
       </div>
+      <BotonDaltonico />
       <SelectorIdioma />
     </header>
   )
 }
 
-export default function App() {
+// Al cambiar el modo daltónico se vuelve a montar la interfaz (el estado de la búsqueda
+// vive en ProveedorEstado y se conserva): así el mapa y las gráficas toman la paleta nueva
+function Interfaz() {
+  const { daltonico } = useDaltonico()
   return (
-    <BrowserRouter>
-      <ProveedorIdioma>
-        <ProveedorEstado>
-          <div className="app">
+          <div className="app" key={daltonico ? 'daltonico' : 'normal'}>
             <Cabecera />
             <Suspense fallback={<div className="pagina"><div className="esqueleto" style={{ height: 400, margin: 24 }} /></div>}>
               <Routes>
@@ -75,7 +77,18 @@ export default function App() {
               </Routes>
             </Suspense>
           </div>
-        </ProveedorEstado>
+  )
+}
+
+export default function App() {
+  return (
+    <BrowserRouter>
+      <ProveedorIdioma>
+        <ProveedorDaltonico>
+          <ProveedorEstado>
+            <Interfaz />
+          </ProveedorEstado>
+        </ProveedorDaltonico>
       </ProveedorIdioma>
     </BrowserRouter>
   )

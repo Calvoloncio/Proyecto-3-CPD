@@ -38,11 +38,13 @@ class FiltrosEntrada(BaseModel):
     ftth_min_pct: float | None = Field(None, ge=0, le=100)
     latencia_max_ms: float | None = Field(None, gt=0, le=100)
     poblacion_min: float | None = Field(None, ge=0)
+    nota_min: float | None = Field(None, ge=0, le=100)
 
 
 class EscenarioEntrada(BaseModel):
     factor_precio_luz: float = Field(1.0, gt=0, le=5)
     incremento_temp_c: float = Field(0.0, ge=-3, le=6)
+    usar_modelos: bool = True  # modelos del grupo (B3, A3×A4, C1, B1) en el motor
 
 
 class PeticionBase(BaseModel):
@@ -67,6 +69,8 @@ class PeticionEvaluar(PeticionBase):
 
 class PeticionFicha(PeticionBase):
     mun_code: str = Field(..., min_length=5, max_length=5)
+    # False = sin la comparación «sin modelos / con modelos» (más rápido)
+    aporte_modelos: bool = True
 
 
 Json = dict[str, Any]

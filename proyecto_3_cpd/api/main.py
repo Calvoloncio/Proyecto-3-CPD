@@ -200,7 +200,12 @@ def evaluar(peticion: PeticionEvaluar) -> Json:
 def ficha(peticion: PeticionFicha) -> Json:
     perfil = _perfil_o_404(peticion)
     try:
-        f = recomendador.ficha(peticion.mun_code, perfil, peticion.escenario_core())
+        f = recomendador.ficha(
+            peticion.mun_code,
+            perfil,
+            peticion.escenario_core(),
+            aporte_modelos=peticion.aporte_modelos,
+        )
     except KeyError as e:
         raise HTTPException(404, f"Municipio {peticion.mun_code} no existe") from e
     return respuesta(f)

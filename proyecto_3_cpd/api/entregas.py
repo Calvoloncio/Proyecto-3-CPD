@@ -14,7 +14,7 @@ from typing import Any
 import pandas as pd
 from fastapi import APIRouter, HTTPException
 
-from proyecto_3_cpd.core import datos
+from proyecto_3_cpd.core import datos, modelos_grupo
 
 router = APIRouter(prefix="/api/modelos", tags=["modelos"])
 
@@ -58,6 +58,20 @@ def entregas() -> dict[str, Any]:
             resumen[clave] = {"nombre": "—", "test": {}, **(resumen[clave] or {})}
         modelos.append(resumen)
     return {"modelos": modelos}
+
+
+@router.get("/motor")
+def motor() -> dict[str, Any]:
+    """Qué modelos usa el motor y los escenarios del simulador que salen de ellos.
+
+    precio: factores de A3 (bajo = P10/P50, alto = P90/P50, medias 2026-2045).
+    clima: calentamiento mediano de B3 (vida útil 2026-2040 y 2050).
+    """
+    return {
+        "disponibles": modelos_grupo.disponibles(),
+        "precio": modelos_grupo.escenarios_precio(),
+        "clima": modelos_grupo.calentamiento_b3(),
+    }
 
 
 @router.get("/A3/escenarios")
