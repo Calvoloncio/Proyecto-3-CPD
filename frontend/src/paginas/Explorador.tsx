@@ -1,12 +1,15 @@
 // Página principal: mapa a pantalla completa con paneles flotantes.
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { fmt } from '../api'
 import { useEstado } from '../estado'
 import { useIdioma } from '../idioma'
-import Mapa, { CAPAS_PUNTOS } from '../componentes/Mapa'
+import { CAPAS_PUNTOS } from '../componentes/capasPuntos'
 import { colorCapa, gradienteCss, GRIS_DESCARTADO, rgb } from '../componentes/color'
 import { PanelEscenario, PanelFiltros, ParametrosCPD, Seccion, SelectorTipo } from '../componentes/Controles'
 import { Buscador, PanelFicha, Ranking } from '../componentes/Resultados'
+
+// El mapa (MapLibre + deck.gl, ~2 MB) se descarga aparte: los paneles salen antes
+const Mapa = lazy(() => import('../componentes/Mapa'))
 
 export default function Explorador() {
   const { evaluacion, seleccionado, cargando, filtros } = useEstado()
@@ -36,7 +39,9 @@ export default function Explorador() {
 
   return (
     <div className={`explorador ${panelAbierto ? '' : 'izq-plegado'} ${derAbierto ? '' : 'der-plegado'}`}>
-      <Mapa capasActivas={capas} modo3d={modo3d} margenIzq={panelAbierto ? 380 : 40} margenDer={derAbierto ? 420 : 60} />
+      <Suspense fallback={<div className="mapa-cargando" />}>
+        <Mapa capasActivas={capas} modo3d={modo3d} margenIzq={panelAbierto ? 380 : 40} margenDer={derAbierto ? 420 : 60} />
+      </Suspense>
 
       <aside className={`panel panel-izq ${panelAbierto ? '' : 'plegado'}`}>
         <button

@@ -136,3 +136,9 @@ def test_ficha_lleva_el_bloque_de_modelos() -> None:
     assert con["costes"]["fuente_pue"] == "B3"
     assert sin["costes"]["fuente_pue"] == "fórmula"
     assert sin["modelos"]["activos"] is False
+    rapida = cliente.post(
+        "/api/ficha", json={"mun_code": "28079", "aporte_modelos": False}
+    ).json()
+    # Sin la comparación, la ficha es la misma pero sin el bloque de la pestaña Modelos
+    assert rapida["modelos"] is None
+    assert rapida["puntuacion"] == con["puntuacion"]

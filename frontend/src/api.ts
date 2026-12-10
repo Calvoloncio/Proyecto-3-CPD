@@ -220,7 +220,7 @@ export interface Ficha {
   }
   impacto: Record<string, number | null>
   perfil: Perfil
-  modelos?: AporteModelos
+  modelos?: AporteModelos | null
 }
 
 export interface PuntoCapa {
@@ -447,7 +447,8 @@ export const api = {
     }>('/api/variables'),
   evaluar: (p: Peticion & { filtros: Filtros; limite: number }) =>
     pedir<Evaluacion>('/api/evaluar', p),
-  ficha: (p: Peticion & { mun_code: string }) => pedir<Ficha>('/api/ficha', p),
+  // aporte_modelos: false se salta la comparación con/sin modelos (el simulador no la usa)
+  ficha: (p: Peticion & { mun_code: string; aporte_modelos?: boolean }) => pedir<Ficha>('/api/ficha', p),
   motor: () => pedir<MotorModelos>('/api/modelos/motor'),
   comparar: (ps: (Peticion & { mun_code: string })[]) =>
     pedir<{ fichas: Ficha[] }>('/api/comparar', ps),

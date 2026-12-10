@@ -497,3 +497,6 @@ select:focus, .campo input:focus, .buscador input:focus { border-color: var(--ac
 }
 .boton-daltonico:hover { color: var(--texto); border-color: var(--borde-fuerte); }
 .boton-daltonico.activo { color: #0b1020; background: #56b4e9; border-color: #56b4e9; }
+
+/* Hueco del mapa mientras se descarga su código */
+.mapa-cargando { position: absolute; inset: 0; background: radial-gradient(ellipse at 45% 50%, #111a2e 0%, var(--fondo) 70%); }

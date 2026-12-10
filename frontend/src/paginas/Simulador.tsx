@@ -62,8 +62,8 @@ export default function Simulador() {
     let vivo = true
     Promise.all(
       casos.flatMap(([, cb, eb, ca, ea]) => [
-        api.ficha({ tipo, cambios: { ...cambios, ...cb }, escenario: { ...escenario, ...eb }, mun_code: seleccionado }),
-        api.ficha({ tipo, cambios: { ...cambios, ...ca }, escenario: { ...escenario, ...ea }, mun_code: seleccionado }),
+        api.ficha({ tipo, cambios: { ...cambios, ...cb }, escenario: { ...escenario, ...eb }, mun_code: seleccionado, aporte_modelos: false }),
+        api.ficha({ tipo, cambios: { ...cambios, ...ca }, escenario: { ...escenario, ...ea }, mun_code: seleccionado, aporte_modelos: false }),
       ]),
     ).then((rs) => {
       if (!vivo) return
@@ -100,7 +100,7 @@ export default function Simulador() {
   // El mismo municipio con cada tipo de CPD
   useEffect(() => {
     if (!seleccionado || !tipos) return
-    Promise.all(tipos.tipos.map((t) => api.ficha({ tipo: t.clave, cambios: {}, escenario, mun_code: seleccionado }))).then(setPorTipo)
+    Promise.all(tipos.tipos.map((t) => api.ficha({ tipo: t.clave, cambios: {}, escenario, mun_code: seleccionado, aporte_modelos: false }))).then(setPorTipo)
   }, [seleccionado, tipos, escenario])
 
   const c = ficha?.costes

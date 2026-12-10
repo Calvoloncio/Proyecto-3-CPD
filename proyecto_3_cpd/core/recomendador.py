@@ -266,9 +266,16 @@ def _aporte_modelos(
 
 
 def ficha(
-    mun_code: str, perfil: PerfilCPD, escenario: Escenario | None = None
+    mun_code: str,
+    perfil: PerfilCPD,
+    escenario: Escenario | None = None,
+    aporte_modelos: bool = True,
 ) -> dict[str, object]:
-    """Todo lo que se muestra en la ficha de un municipio para un tipo de CPD."""
+    """Todo lo que se muestra en la ficha de un municipio para un tipo de CPD.
+
+    Con ``aporte_modelos=False`` no se calcula la comparación «sin modelos / con
+    modelos» (pestaña Modelos): el simulador pide muchas fichas y no la enseña.
+    """
     escenario = escenario or Escenario()
     if mun_code not in modelos_grupo.municipios(False).index:
         raise KeyError(mun_code)
@@ -345,5 +352,7 @@ def ficha(
             ),  # 3.500 kWh/hogar/año
         },
         "perfil": perfil.a_dict(),
-        "modelos": _aporte_modelos(mun_code, perfil, escenario),
+        "modelos": (
+            _aporte_modelos(mun_code, perfil, escenario) if aporte_modelos else None
+        ),
     }

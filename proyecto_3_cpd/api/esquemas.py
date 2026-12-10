@@ -68,6 +68,8 @@ class PeticionEvaluar(PeticionBase):
 
 class PeticionFicha(PeticionBase):
     mun_code: str = Field(..., min_length=5, max_length=5)
+    # False = sin la comparación «sin modelos / con modelos» (más rápido)
+    aporte_modelos: bool = True
 
 
 Json = dict[str, Any]
