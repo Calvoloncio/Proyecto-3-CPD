@@ -239,7 +239,7 @@ export interface PrevisionPrecio {
 }
 
 export interface EscenariosPrecio {
-  modelo: string
+  modelo: { nombre: string; test: { mae: number } }
   metodo: string
   historico: Record<string, number>
   escenarios: { anio: number[]; bajo: number[]; medio: number[]; alto: number[]; media: number[] }
