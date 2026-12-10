@@ -23,6 +23,7 @@ export default function Explorador() {
     filtros.alquiler_max_eur,
     filtros.estres_hidrico_max,
     filtros.ftth_min_pct,
+    filtros.latencia_max_ms,
     filtros.poblacion_min,
   ].filter((v) => v != null).length + (filtros.ccaa.length || filtros.provincias.length ? 1 : 0)
 

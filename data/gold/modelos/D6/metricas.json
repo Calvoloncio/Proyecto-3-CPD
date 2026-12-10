@@ -1,0 +1,38 @@
+{
+  "id": "D6",
+  "fecha_entrenamiento": "2026-12-10",
+  "semilla": 42,
+  "reparto": "60/20/20",
+  "nombre": "Montecarlo del VAN",
+  "objetivo": "Distribución del VAN y probabilidad de VAN positivo por municipio",
+  "modelo": {
+    "nombre": "Montecarlo de costes del perfil hyperscale",
+    "n_simulaciones": 10000
+  },
+  "linea_base": {
+    "nombre": "VAN determinista existente (mismos costes sin muestreo)",
+    "test": "No aplica: simulación de riesgo"
+  },
+  "tipo_validacion": "Backtest no aplicable; análisis de sensibilidad por percentiles",
+  "variables": [
+    "precio de la luz A3",
+    "factor industrial A4 aproximado",
+    "PUE del perfil y clima",
+    "alquiler C1",
+    "ocupación",
+    "CAPEX"
+  ],
+  "hipotesis": {
+    "perfil": "hyperscale",
+    "desviacion_precio_industrial": 0.07,
+    "desviacion_pue": 0.05,
+    "desviacion_ocupacion": 0.08,
+    "desviacion_log_capex": 0.12,
+    "metros_cuadrados_por_persona_alquiler": 25.0
+  },
+  "limites": [
+    "A4 aún no aporta factor entrenado: se usa ±7 % alrededor de 1.",
+    "B3 aún no aporta PUE futuro: se muestrea alrededor del PUE climático base.",
+    "C1 se usa si existe; si no, se usa el alquiler municipal disponible."
+  ]
+}

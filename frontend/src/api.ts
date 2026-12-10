@@ -85,6 +85,7 @@ export interface Filtros {
   alquiler_max_eur?: number | null
   estres_hidrico_max?: number | null
   ftth_min_pct?: number | null
+  latencia_max_ms?: number | null
   poblacion_min?: number | null
 }
 
@@ -239,7 +240,7 @@ export interface PrevisionPrecio {
 }
 
 export interface EscenariosPrecio {
-  modelo: string
+  modelo: { nombre: string; test: { mae: number } }
   metodo: string
   historico: Record<string, number>
   escenarios: { anio: number[]; bajo: number[]; medio: number[]; alto: number[]; media: number[] }
@@ -301,9 +302,48 @@ export interface ResultadoA3 {
   fecha_entrenamiento: string
 }
 
+export interface MetricasA4 {
+  mae: number
+  rmse: number
+  mape_pct: number
+  r2: number
+}
+
+export interface ResultadoA4 {
+  modelo: { nombre: string; val: MetricasA4; test: MetricasA4 }
+  linea_base: { nombre: string; val: Record<string, MetricasA4>; test: Record<string, MetricasA4> }
+  comparacion: Record<string, { val_mae: number; test_mae: number }>
+  tramos: { train: string; val: string; test: string }
+  n: { train: number; val: number; test: number; bandas: number; periodos: string }
+  por_banda: Record<
+    string,
+    {
+      a_eur_mwh: number
+      b_spot: number
+      b_spot_ant?: number
+      precio_eur_mwh_p10: number
+      precio_eur_mwh_p50: number
+      precio_eur_mwh_p90: number
+      factor_p10: number
+      factor_p50: number
+      factor_p90: number
+    }
+  >
+  factor_referencia: {
+    banda: string
+    spot_a3_media_2026_2045: { p10: number; p50: number; p90: number }
+    factor_p10: number
+    factor_p50: number
+    factor_p90: number
+  }
+  semilla: number
+  fecha_entrenamiento: string
+}
+
 export interface ResultadosModelos {
   A1?: ResultadoA1
   A3?: ResultadoA3
+  A4?: ResultadoA4
 }
 
 async function pedir<T>(url: string, cuerpo?: unknown): Promise<T> {
