@@ -55,6 +55,7 @@ Para un modelo que no esté en la tabla, **añadirlo a `CONTRATO` en `entrega.py
 | A3 · Escenarios del precio de la luz | Javier | (notebook borrado de `main`) | Conservado en `data/gold/modelos/_comparar/A3_javier/`, **no en uso**: entrenado con la serie de precios antigua (ver su `LEEME.md`) |
 | C1 · Imputación del alquiler | Javier | `notebooks/C1_alquiler.ipynb` (borrado de `main`) | En uso |
 | B3 · PUE futuro | Lukas | `proyecto_3_cpd/modelos/b3_pue.py` · [docs/B3_pue.md](B3_pue.md) | Entregado |
+| B1 · Sequía y embalses | Lukas | `proyecto_3_cpd/modelos/b1_sequia.py` · [docs/B1_sequia.md](B1_sequia.md) | Entregado |
 
 Las carpetas de `data/gold/modelos/` que empiezan por `_` no son entregas: `tabla_final` y la web no las leen.
 
