@@ -1,0 +1,404 @@
+{
+  "id": "E1",
+  "fecha_entrenamiento": "2026-12-09T18:18:36",
+  "semilla": 42,
+  "reparto": "60/20/20",
+  "nombre": "Parecido con los sitios con CPD (Random Forest PU)",
+  "filtro_web": [
+    "contraste de la nota de viabilidad"
+  ],
+  "objetivo": "Municipio con al menos un CPD (PU: positivos y sin etiqueta)",
+  "tipo_validacion": "60/20/20 por provincia (split_grupos_60_20_20)",
+  "n": {
+    "train": 4861,
+    "val": 1633,
+    "test": 1637,
+    "positivos": 49,
+    "cpd": 105
+  },
+  "variables": [
+    "capacidad_max_nudo_25km_mw",
+    "capacidad_max_nudo_50km_mw",
+    "dist_subestacion_132kv_km",
+    "dist_subestacion_220kv_km",
+    "dist_subestacion_400kv_km",
+    "n_subestaciones_220kv_25km",
+    "n_subestaciones_400kv_25km",
+    "dist_nudo_ree_km",
+    "n_centrales_renovables_25km",
+    "pct_renovable_ccaa",
+    "estres_hidrico_score",
+    "estres_hidrico_tendencial_2050_score",
+    "riesgo_sequia_score",
+    "riesgo_inundacion_fluvial_score",
+    "n_terremotos_m4_50km",
+    "pct_superficie_natura",
+    "temp_media_corr_c_normal",
+    "temp_max_abs_corr_c_normal",
+    "humedad_media_pct_normal",
+    "dias_max_35c_normal",
+    "dias_media_bajo_18c_normal",
+    "pct_ftth",
+    "pct_cobertura_1gbps",
+    "pct_5g",
+    "dist_amarre_cable_km",
+    "dist_salida_autopista_km",
+    "dist_aeropuerto_km",
+    "dist_puerto_km",
+    "dist_ferrocarril_mercancias_km",
+    "poblacion",
+    "densidad_hab_km2",
+    "pct_estudios_superiores",
+    "renta_neta_media_persona",
+    "ocupados_cualificados_30km",
+    "ocupados_cualificados_60km",
+    "pct_ocupados_industria",
+    "trabajadores_habituales_zona",
+    "precio_suelo_eur_m2",
+    "coste_agua_eur_m3",
+    "alquiler_mensual_eur"
+  ],
+  "etiquetas": {
+    "capacidad_max_nudo_25km_mw": "Capacidad de red libre a 25 km",
+    "capacidad_max_nudo_50km_mw": "Capacidad de red libre a 50 km",
+    "dist_subestacion_132kv_km": "Distancia a subestación de 132 kV",
+    "dist_subestacion_220kv_km": "Distancia a subestación de 220 kV",
+    "dist_subestacion_400kv_km": "Distancia a subestación de 400 kV",
+    "n_subestaciones_220kv_25km": "Subestaciones de 220 kV a 25 km",
+    "n_subestaciones_400kv_25km": "Subestaciones de 400 kV a 25 km",
+    "dist_nudo_ree_km": "Distancia al nudo de REE",
+    "n_centrales_renovables_25km": "Centrales renovables a 25 km",
+    "pct_renovable_ccaa": "% renovable de la comunidad",
+    "estres_hidrico_score": "Estrés hídrico",
+    "estres_hidrico_tendencial_2050_score": "Estrés hídrico en 2050",
+    "riesgo_sequia_score": "Riesgo de sequía",
+    "riesgo_inundacion_fluvial_score": "Riesgo de inundación",
+    "n_terremotos_m4_50km": "Terremotos M4+ a 50 km",
+    "pct_superficie_natura": "% de Red Natura 2000",
+    "temp_media_corr_c_normal": "Temperatura media",
+    "temp_max_abs_corr_c_normal": "Temperatura máxima",
+    "humedad_media_pct_normal": "Humedad media",
+    "dias_max_35c_normal": "Días de más de 35 °C",
+    "dias_media_bajo_18c_normal": "Días aptos para free cooling",
+    "pct_ftth": "Cobertura de fibra (FTTH)",
+    "pct_cobertura_1gbps": "Cobertura de 1 Gbps",
+    "pct_5g": "Cobertura 5G",
+    "dist_amarre_cable_km": "Distancia a cable submarino",
+    "dist_salida_autopista_km": "Distancia a autopista",
+    "dist_aeropuerto_km": "Distancia a aeropuerto",
+    "dist_puerto_km": "Distancia a puerto",
+    "dist_ferrocarril_mercancias_km": "Distancia a ferrocarril de mercancías",
+    "poblacion": "Población",
+    "densidad_hab_km2": "Densidad de población",
+    "pct_estudios_superiores": "% con estudios superiores",
+    "renta_neta_media_persona": "Renta media",
+    "ocupados_cualificados_30km": "Trabajadores cualificados a 30 km",
+    "ocupados_cualificados_60km": "Trabajadores cualificados a 60 km",
+    "pct_ocupados_industria": "% de ocupados en industria",
+    "trabajadores_habituales_zona": "Trabajadores que llegan a la zona",
+    "precio_suelo_eur_m2": "Precio del suelo",
+    "coste_agua_eur_m3": "Coste del agua",
+    "alquiler_mensual_eur": "Alquiler de vivienda"
+  },
+  "variables_excluidas": {
+    "dist_cpd_existente_km": "Distancia a un CPD existente: es la propia etiqueta",
+    "n_cpd_existente_50km": "Nº de CPD cercanos: es la propia etiqueta",
+    "dist_ixp_km": "Los puntos neutros (IXP) están dentro de los CPD",
+    "lat": "Coordenadas: el modelo aprendería «estar cerca de Madrid»",
+    "lon": "Coordenadas: el modelo aprendería «estar cerca de Madrid»"
+  },
+  "linea_base": {
+    "nombre": "ordenar por población",
+    "val": {
+      "n": 1633,
+      "positivos": 19,
+      "roc_auc": 0.9593,
+      "pct_cpd_en_top_5": 78.9,
+      "pct_cpd_en_top_10": 89.5
+    },
+    "test": {
+      "n": 1637,
+      "positivos": 10,
+      "roc_auc": 0.9644,
+      "pct_cpd_en_top_5": 70.0,
+      "pct_cpd_en_top_10": 80.0
+    }
+  },
+  "modelo": {
+    "nombre": "PU bagging + Random Forest (200 árboles, hoja 5, 3 sin etiqueta por positivo)",
+    "hiperparametros": {
+      "min_samples_leaf": 5,
+      "ratio_sin_etiqueta": 3
+    },
+    "val": {
+      "n": 1633,
+      "positivos": 19,
+      "roc_auc": 0.9515,
+      "pct_cpd_en_top_5": 73.7,
+      "pct_cpd_en_top_10": 84.2
+    },
+    "test": {
+      "n": 1637,
+      "positivos": 10,
+      "roc_auc": 0.9755,
+      "pct_cpd_en_top_5": 80.0,
+      "pct_cpd_en_top_10": 90.0
+    }
+  },
+  "comparacion_validacion": [
+    {
+      "min_samples_leaf": 1,
+      "ratio_sin_etiqueta": 1,
+      "n": 1633,
+      "positivos": 19,
+      "roc_auc": 0.9501,
+      "pct_cpd_en_top_5": 73.7,
+      "pct_cpd_en_top_10": 84.2
+    },
+    {
+      "min_samples_leaf": 1,
+      "ratio_sin_etiqueta": 3,
+      "n": 1633,
+      "positivos": 19,
+      "roc_auc": 0.95,
+      "pct_cpd_en_top_5": 73.7,
+      "pct_cpd_en_top_10": 84.2
+    },
+    {
+      "min_samples_leaf": 2,
+      "ratio_sin_etiqueta": 1,
+      "n": 1633,
+      "positivos": 19,
+      "roc_auc": 0.9509,
+      "pct_cpd_en_top_5": 73.7,
+      "pct_cpd_en_top_10": 84.2
+    },
+    {
+      "min_samples_leaf": 2,
+      "ratio_sin_etiqueta": 3,
+      "n": 1633,
+      "positivos": 19,
+      "roc_auc": 0.9512,
+      "pct_cpd_en_top_5": 73.7,
+      "pct_cpd_en_top_10": 84.2
+    },
+    {
+      "min_samples_leaf": 5,
+      "ratio_sin_etiqueta": 1,
+      "n": 1633,
+      "positivos": 19,
+      "roc_auc": 0.9492,
+      "pct_cpd_en_top_5": 73.7,
+      "pct_cpd_en_top_10": 84.2
+    },
+    {
+      "min_samples_leaf": 5,
+      "ratio_sin_etiqueta": 3,
+      "n": 1633,
+      "positivos": 19,
+      "roc_auc": 0.9515,
+      "pct_cpd_en_top_5": 73.7,
+      "pct_cpd_en_top_10": 84.2
+    }
+  ],
+  "referencia_multicriterio_test": {
+    "n": 1637,
+    "positivos": 10,
+    "roc_auc": 0.7082,
+    "pct_cpd_en_top_5": 50.0,
+    "pct_cpd_en_top_10": 60.0
+  },
+  "control_tamano": [
+    {
+      "poblacion_minima": 10000,
+      "municipios": 783,
+      "positivos": 44,
+      "roc_auc_modelo": 0.826,
+      "roc_auc_poblacion": 0.874
+    },
+    {
+      "poblacion_minima": 20000,
+      "municipios": 432,
+      "positivos": 43,
+      "roc_auc_modelo": 0.743,
+      "roc_auc_poblacion": 0.789
+    },
+    {
+      "poblacion_minima": 50000,
+      "municipios": 153,
+      "positivos": 32,
+      "roc_auc_modelo": 0.663,
+      "roc_auc_poblacion": 0.752
+    }
+  ],
+  "importancia_shap": {
+    "poblacion": {
+      "media_abs": 0.0841,
+      "sentido": 0.73
+    },
+    "densidad_hab_km2": {
+      "media_abs": 0.0612,
+      "sentido": 0.8
+    },
+    "trabajadores_habituales_zona": {
+      "media_abs": 0.0548,
+      "sentido": 0.68
+    },
+    "precio_suelo_eur_m2": {
+      "media_abs": 0.0488,
+      "sentido": 0.83
+    },
+    "dist_aeropuerto_km": {
+      "media_abs": 0.0333,
+      "sentido": -0.61
+    },
+    "alquiler_mensual_eur": {
+      "media_abs": 0.0316,
+      "sentido": 0.82
+    },
+    "dist_salida_autopista_km": {
+      "media_abs": 0.0294,
+      "sentido": -0.53
+    },
+    "dist_subestacion_132kv_km": {
+      "media_abs": 0.0243,
+      "sentido": -0.51
+    },
+    "dist_nudo_ree_km": {
+      "media_abs": 0.0174,
+      "sentido": -0.51
+    },
+    "pct_ftth": {
+      "media_abs": 0.0162,
+      "sentido": 0.41
+    },
+    "ocupados_cualificados_30km": {
+      "media_abs": 0.016,
+      "sentido": 0.82
+    },
+    "dist_subestacion_220kv_km": {
+      "media_abs": 0.0126,
+      "sentido": -0.42
+    },
+    "pct_cobertura_1gbps": {
+      "media_abs": 0.0095,
+      "sentido": 0.46
+    },
+    "n_subestaciones_220kv_25km": {
+      "media_abs": 0.0046,
+      "sentido": 0.83
+    },
+    "ocupados_cualificados_60km": {
+      "media_abs": 0.0041,
+      "sentido": 0.82
+    },
+    "n_terremotos_m4_50km": {
+      "media_abs": 0.004,
+      "sentido": 0.78
+    },
+    "pct_estudios_superiores": {
+      "media_abs": 0.004,
+      "sentido": 0.93
+    },
+    "temp_media_corr_c_normal": {
+      "media_abs": 0.0036,
+      "sentido": 0.84
+    },
+    "dist_ferrocarril_mercancias_km": {
+      "media_abs": 0.0035,
+      "sentido": -0.1
+    },
+    "riesgo_sequia_score": {
+      "media_abs": 0.0031,
+      "sentido": 0.3
+    },
+    "dist_amarre_cable_km": {
+      "media_abs": 0.0029,
+      "sentido": -0.76
+    },
+    "capacidad_max_nudo_25km_mw": {
+      "media_abs": 0.0029,
+      "sentido": 0.78
+    },
+    "dist_subestacion_400kv_km": {
+      "media_abs": 0.0027,
+      "sentido": -0.17
+    },
+    "humedad_media_pct_normal": {
+      "media_abs": 0.0027,
+      "sentido": -0.38
+    },
+    "pct_ocupados_industria": {
+      "media_abs": 0.0026,
+      "sentido": -0.85
+    },
+    "coste_agua_eur_m3": {
+      "media_abs": 0.0024,
+      "sentido": 0.69
+    },
+    "capacidad_max_nudo_50km_mw": {
+      "media_abs": 0.0023,
+      "sentido": 0.46
+    },
+    "dias_media_bajo_18c_normal": {
+      "media_abs": 0.0019,
+      "sentido": -0.71
+    },
+    "renta_neta_media_persona": {
+      "media_abs": 0.0017,
+      "sentido": -0.37
+    },
+    "estres_hidrico_score": {
+      "media_abs": 0.0012,
+      "sentido": 0.68
+    },
+    "pct_renovable_ccaa": {
+      "media_abs": 0.0011,
+      "sentido": -0.42
+    },
+    "riesgo_inundacion_fluvial_score": {
+      "media_abs": 0.001,
+      "sentido": 0.84
+    },
+    "n_subestaciones_400kv_25km": {
+      "media_abs": 0.001,
+      "sentido": 0.77
+    },
+    "pct_5g": {
+      "media_abs": 0.0009,
+      "sentido": 0.54
+    },
+    "n_centrales_renovables_25km": {
+      "media_abs": 0.0008,
+      "sentido": -0.57
+    },
+    "dias_max_35c_normal": {
+      "media_abs": 0.0007,
+      "sentido": -0.66
+    },
+    "pct_superficie_natura": {
+      "media_abs": 0.0007,
+      "sentido": 0.15
+    },
+    "dist_puerto_km": {
+      "media_abs": 0.0005,
+      "sentido": 0.64
+    },
+    "temp_max_abs_corr_c_normal": {
+      "media_abs": 0.0004,
+      "sentido": -0.51
+    },
+    "estres_hidrico_tendencial_2050_score": {
+      "media_abs": 0.0001,
+      "sentido": 0.18
+    }
+  },
+  "notas": [
+    "Los sin etiqueta no son negativos: el AUC es una cota inferior.",
+    "Test con solo 10 municipios con CPD: métricas con mucha varianza.",
+    "Ordenar por población acierta casi igual: los CPD actuales están en ciudades grandes (ver control_tamano).",
+    "La nota multicriterio usa la cercanía a CPD y a IXP: en la comparación parte con ventaja.",
+    "Los municipios con CPD reciben la nota de una validación cruzada por provincias (no se ven a sí mismos)."
+  ],
+  "segundos": 113.9
+}
