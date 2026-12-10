@@ -36,6 +36,7 @@ class FiltrosEntrada(BaseModel):
     alquiler_max_eur: float | None = Field(None, gt=0)
     estres_hidrico_max: float | None = Field(None, ge=0, le=5)
     ftth_min_pct: float | None = Field(None, ge=0, le=100)
+    latencia_max_ms: float | None = Field(None, gt=0, le=100)
     poblacion_min: float | None = Field(None, ge=0)
 
 

@@ -277,6 +277,7 @@ export function PanelFiltros() {
       <CampoNumero etiqueta={t('Talento mínimo a 60 km', 'Minimum talent within 60 km')} valor={filtros.min_cualificados_60km} escala={1e3} sufijo={t('mil ocupados cualif.', 'k skilled workers')} onChange={(v) => f('min_cualificados_60km', v)} />
       <CampoNumero etiqueta={t('Alquiler máximo (vivienda)', 'Maximum housing rent')} valor={filtros.alquiler_max_eur} sufijo={t('€/mes', '€/month')} onChange={(v) => f('alquiler_max_eur', v)} />
       <CampoNumero etiqueta={t('Fibra FTTH mínima', 'Minimum FTTH fibre')} valor={filtros.ftth_min_pct} sufijo="%" onChange={(v) => f('ftth_min_pct', v)} />
+      <CampoNumero etiqueta={t('Latencia máxima al IXP (ida y vuelta)', 'Maximum round-trip latency to IXP')} valor={filtros.latencia_max_ms} sufijo="ms" onChange={(v) => f('latencia_max_ms', v)} />
       <CampoNumero etiqueta={t('Estrés hídrico máximo', 'Maximum water stress')} valor={filtros.estres_hidrico_max} sufijo="(0–5)" onChange={(v) => f('estres_hidrico_max', v)} />
       <CampoNumero etiqueta={t('Población mínima', 'Minimum population')} valor={filtros.poblacion_min} sufijo={t('hab.', 'inhab.')} onChange={(v) => f('poblacion_min', v)} />
       <button className="enlace" onClick={() => setFiltros(FILTROS_INICIALES)}>{t('Quitar filtros', 'Clear filters')}</button>
