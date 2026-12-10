@@ -49,6 +49,8 @@ CONTRATO: dict[str, list[str]] = {
     "D2": ["prob_sismo_m5_30a"],
     "D3": ["trabajadores_30min", "trabajadores_60min"],
     "D6": ["van_p10", "van_p50", "van_p90", "prob_van_positivo", "anios_retorno"],
+    # Random Forest PU: parecido (0-1) con los municipios donde ya hay CPD
+    "E1": ["prob_cpd_pu"],
 }
 
 
