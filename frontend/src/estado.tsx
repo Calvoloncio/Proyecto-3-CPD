@@ -9,7 +9,7 @@ export const FILTROS_INICIALES: Filtros = {
   provincias: [],
   exigir_capacidad_red: true,
 }
-export const ESCENARIO_INICIAL: Escenario = { factor_precio_luz: 1, incremento_temp_c: 0 }
+export const ESCENARIO_INICIAL: Escenario = { factor_precio_luz: 1, incremento_temp_c: 0, usar_modelos: true }
 
 interface Estado {
   tipos: TiposCPD | null

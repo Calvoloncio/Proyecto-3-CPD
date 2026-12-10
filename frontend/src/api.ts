@@ -92,6 +92,61 @@ export interface Filtros {
 export interface Escenario {
   factor_precio_luz: number
   incremento_temp_c: number
+  usar_modelos: boolean // modelos del grupo en el motor (B3, A3×A4, C1, B1)
+}
+
+// Lo que aportan los modelos del grupo a la ficha (core/modelos_grupo.py)
+export interface AporteModelos {
+  activos: boolean
+  alquiler_nivel: string | null
+  comparacion: { clave: string; modelo: string; base: number | null; con_modelos: number | null }[]
+  disponibles: string[]
+  d6?: {
+    perfil: string
+    aplica: boolean
+    van_p10_eur: number
+    van_p50_eur: number
+    van_p90_eur: number
+    prob_van_positivo: number
+    anios_retorno: number
+  }
+  e1?: {
+    prob_cpd_pu: number
+    puesto: number
+    de: number
+    n_cpd_existentes: number
+    razones: { variable: string; etiqueta: string; shap: number }[]
+  }
+  b1?: {
+    cuenca: string
+    prob_sequia: number
+    pct_llenado_ultimo: number | null
+    riesgo_hidrico: number
+    nivel: string
+    recomendacion: string
+  }
+  c1?: { alquiler_eur_m2: number; es_real: boolean; error_log_sd: number | null }
+  b3?: {
+    pue_aire_actual: number
+    pue_aire_vida_util: number
+    pue_aire_2050: number
+    calentamiento_c: number
+    dias_free_cooling: number
+  }
+  a1?: {
+    ccaa: string
+    anio_inicio: number
+    anio_fin: number
+    demanda_inicio_twh: number
+    demanda_fin_twh: number
+    crecimiento_pct: number
+  }
+}
+
+export interface MotorModelos {
+  disponibles: string[]
+  precio: { bajo: number; medio: number; alto: number } | null
+  clima: { vida_util: number; anio_2050: number } | null
 }
 
 export type FilaRanking = {
@@ -151,6 +206,8 @@ export interface Ficha {
     agua_m3: number
     co2_t: number
     precio_kwh: number
+    fuente_pue?: string
+    fuente_precio?: string
     capex_eur: number
     opex_anual_eur: number
     opex_desglose: Record<string, number>
@@ -163,6 +220,7 @@ export interface Ficha {
   }
   impacto: Record<string, number | null>
   perfil: Perfil
+  modelos?: AporteModelos
 }
 
 export interface PuntoCapa {
@@ -390,6 +448,7 @@ export const api = {
   evaluar: (p: Peticion & { filtros: Filtros; limite: number }) =>
     pedir<Evaluacion>('/api/evaluar', p),
   ficha: (p: Peticion & { mun_code: string }) => pedir<Ficha>('/api/ficha', p),
+  motor: () => pedir<MotorModelos>('/api/modelos/motor'),
   comparar: (ps: (Peticion & { mun_code: string })[]) =>
     pedir<{ fichas: Ficha[] }>('/api/comparar', ps),
   buscar: (q: string) =>

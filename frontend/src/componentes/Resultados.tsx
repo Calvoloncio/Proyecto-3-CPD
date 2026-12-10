@@ -19,6 +19,7 @@ import { api, DIMENSIONES, fmt } from '../api'
 import type { FilaRanking } from '../api'
 import { useEstado } from '../estado'
 import { useIdioma, useTraducciones } from '../idioma'
+import AporteModelos from './AporteModelos'
 import { COLOR_DIMENSION, rampa, rgb } from './color'
 
 // Número que se anima hasta su valor (cuenta rápida)
@@ -155,7 +156,7 @@ export function PanelFicha() {
   const { ficha, cargandoFicha, setSeleccionado, evaluacion, seleccionado } = useEstado()
   const { t } = useIdioma()
   const tr = useTraducciones()
-  const [vista, setVista] = useState<'resumen' | 'economia' | 'impacto'>('resumen')
+  const [vista, setVista] = useState<'resumen' | 'economia' | 'impacto' | 'modelos'>('resumen')
   if (!ficha) return <div className="esqueleto" style={{ height: 500 }} />
   const m = ficha.municipio
   const c = ficha.costes
@@ -180,9 +181,15 @@ export function PanelFicha() {
       </header>
 
       <div className="pestanas">
-        {(['resumen', 'economia', 'impacto'] as const).map((v) => (
+        {(['resumen', 'economia', 'impacto', 'modelos'] as const).map((v) => (
           <button key={v} className={vista === v ? 'activo' : ''} onClick={() => setVista(v)}>
-            {v === 'resumen' ? t('Resumen', 'Summary') : v === 'economia' ? t('Economía', 'Economics') : t('Impacto', 'Impact')}
+            {v === 'resumen'
+              ? t('Resumen', 'Summary')
+              : v === 'economia'
+                ? t('Economía', 'Economics')
+                : v === 'impacto'
+                  ? t('Impacto', 'Impact')
+                  : t('Modelos', 'Models')}
           </button>
         ))}
       </div>
@@ -231,8 +238,20 @@ export function PanelFicha() {
             <div><span>{t('Retorno', 'Payback')}</span><b>{fmt.anios(c.retorno_anios)}</b></div>
             <div><span>{t('VAN (8 %)', 'NPV (8 %)')}</span><b className={c.van_eur >= 0 ? 'bien' : 'mal'}><Contador valor={c.van_eur} formato={fmt.eur} /></b></div>
             <div><span>{t('TIR', 'IRR')}</span><b>{c.tir == null ? '—' : fmt.pct(c.tir * 100, 1)}</b></div>
-            <div><span>{t('PUE estimado', 'Estimated PUE')}</span><b>{fmt.n(c.pue, 3)}</b></div>
-            <div><span>{t('Precio electricidad', 'Electricity price')}</span><b>{fmt.n(c.precio_kwh * 1000, 1)} €/MWh</b></div>
+            <div>
+              <span>
+                {t('PUE estimado', 'Estimated PUE')}
+                {c.fuente_pue === 'B3' && <span className="chip-modelo">B3</span>}
+              </span>
+              <b>{fmt.n(c.pue, 3)}</b>
+            </div>
+            <div>
+              <span>
+                {t('Precio electricidad', 'Electricity price')}
+                {c.fuente_precio === 'A3 × A4' && <span className="chip-modelo">A3 × A4</span>}
+              </span>
+              <b>{fmt.n(c.precio_kwh * 1000, 1)} €/MWh</b>
+            </div>
           </div>
           <h3 className="sub">{t('Caja acumulada', 'Cumulative cash')}</h3>
           <ResponsiveContainer width="100%" height={170}>
@@ -256,6 +275,8 @@ export function PanelFicha() {
           <Link className="boton" to={`/simulador?municipio=${m.mun_code}`}>{t('Abrir en el simulador', 'Open in the simulator')} →</Link>
         </>
       )}
+
+      {vista === 'modelos' && ficha.modelos && <AporteModelos a={ficha.modelos} tipo={tr.tipoNombre(ficha.perfil)} />}
 
       {vista === 'impacto' && (
         <>

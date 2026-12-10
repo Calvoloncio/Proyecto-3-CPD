@@ -55,7 +55,7 @@ export default function Formulas() {
   const tr = useTraducciones()
 
   useEffect(() => {
-    api.ficha({ tipo: 'hyperscale', cambios: {}, escenario: { factor_precio_luz: 1, incremento_temp_c: 0 }, mun_code: '15031' }).then(setEjemplo)
+    api.ficha({ tipo: 'hyperscale', cambios: {}, escenario: { factor_precio_luz: 1, incremento_temp_c: 0, usar_modelos: false }, mun_code: '15031' }).then(setEjemplo)
   }, [])
 
   const datosPue = useMemo(() => {

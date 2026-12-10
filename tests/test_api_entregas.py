@@ -109,3 +109,30 @@ def test_escenarios_sin_historico_devuelve_404(
 
     assert r.status_code == 404
     assert "precio_spot_mensual.parquet" in r.json()["detail"]
+
+
+def test_motor_da_los_escenarios_de_los_modelos() -> None:
+    from fastapi.testclient import TestClient
+
+    from proyecto_3_cpd.api.main import app
+
+    r = TestClient(app).get("/api/modelos/motor")
+    assert r.status_code == 200
+    d = r.json()
+    assert "B3" in d["disponibles"] and d["precio"]["medio"] == 1.0
+
+
+def test_ficha_lleva_el_bloque_de_modelos() -> None:
+    from fastapi.testclient import TestClient
+
+    from proyecto_3_cpd.api.main import app
+
+    cliente = TestClient(app)
+    con = cliente.post("/api/ficha", json={"mun_code": "28079"}).json()
+    sin = cliente.post(
+        "/api/ficha",
+        json={"mun_code": "28079", "escenario": {"usar_modelos": False}},
+    ).json()
+    assert con["costes"]["fuente_pue"] == "B3"
+    assert sin["costes"]["fuente_pue"] == "fórmula"
+    assert sin["modelos"]["activos"] is False

@@ -107,6 +107,23 @@ Si no están entrenados, la web sigue funcionando: la demanda se calcula al vuel
 | **D6** | VAN P10/P50/P90 y probabilidad de VAN positivo (10.000 simulaciones), con el spot de A3, el factor industrial de A4, el PUE de B3 y el alquiler de C1 | Simulación de riesgo, sin test |
 | **E1** | Probabilidad de parecerse a los municipios que ya tienen CPD (PU learning) | 60/20/20 por provincias |
 
+## Modelos dentro del motor
+
+Desde `core/modelos_grupo.py` el motor usa las entregas de `data/gold/modelos/` (interruptor
+«Usar los modelos del grupo» en la web, `usar_modelos` en la API; activo por defecto):
+
+| Modelo | Qué cambia en el motor |
+|---|---|
+| **B3** | PUE con el clima de la vida útil (aire o evaporativa) + extra del tier |
+| **A3 × A4** | Precio de la luz: precio industrial medio 2026-2045 de la banda de consumo |
+| **C1** | Alquiler de los municipios sin dato del Mitma (antes, mediana de la provincia) |
+| **B1** | Riesgo de sequía con reservas de la cuenca, SPI-12 y Aqueduct |
+| **A3, B3** | Botones de escenario del simulador: precio bajo/medio/alto y clima 2026-2040/2050 |
+| **D6, E1, A1** | Pestaña «Modelos» de la ficha: rango del VAN, parecido con los sitios con CPD y demanda de la comunidad |
+
+La pestaña «Modelos» de cada ficha compara el motor base con el motor con modelos. Si falta una
+entrega, el motor usa su valor base.
+
 ## Arrancar la web
 
 ### En desarrollo (dos terminales)
@@ -201,9 +218,8 @@ tests/               tests del motor y de la API
 Lo que falta para cumplir el enunciado (entregables: memoria, prototipo, vídeo y manuales).
 
 **Modelos** (los 8 principales están entregados: A1, A3, A4, B1, B3, C1, D6 y E1)
-- Conectar todos los modelos al motor de una vez (`proyecto_3_cpd/core/`): PUE de B3, precio
-  de A4, alquiler de C1, sequía de B1, VAN con riesgo de D6, contraste de E1 y escenarios del
-  simulador desde A3 y B3 (hoy son valores manuales).
+- Contrastar con el grupo los cambios que trae la integración (por ejemplo, la luz de A3 × A4
+  sale más barata que el último dato de Eurostat y B1 baja el riesgo de sequía del norte).
 - C1 solo se entrena desde su notebook: pasarlo a `proyecto_3_cpd/modelos/` para que
   `python -m proyecto_3_cpd.modelos.entrenar` lo incluya (ya entrena A1, A3, A4, B1, B3, E1 y D6).
 - Revisión detallada de B1, B3, C1, D6 y E1 en la página «Modelos y datos» (hoy tienen su

@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { api, DIMENSIONES, fmt } from '../api'
-import type { Filtros } from '../api'
+import type { Filtros, MotorModelos } from '../api'
 import { ESCENARIO_INICIAL, FILTROS_INICIALES, useEstado } from '../estado'
 import { useIdioma, useTraducciones } from '../idioma'
 import { COLOR_DIMENSION } from './color'
@@ -288,8 +288,77 @@ export function PanelFiltros() {
 export function PanelEscenario() {
   const { escenario, setEscenario } = useEstado()
   const { t } = useIdioma()
+  const [motor, setMotor] = useState<MotorModelos | null>(null)
+  useEffect(() => {
+    api.motor().then(setMotor).catch(() => setMotor(null))
+  }, [])
+  const precio = motor?.precio
+  const clima = motor?.clima
+  const cerca = (a: number, b: number) => Math.abs(a - b) < 0.01
   return (
     <>
+      <label className="interruptor">
+        <input
+          type="checkbox"
+          checked={escenario.usar_modelos}
+          onChange={(e) => setEscenario({ ...escenario, usar_modelos: e.target.checked })}
+        />
+        {t('Usar los modelos del grupo', 'Use the group models')}
+      </label>
+      <p className="ayuda">
+        {escenario.usar_modelos
+          ? t(
+              'PUE de B3, luz de A3 × A4, alquiler de C1 y sequía de B1. Apágalo para ver el motor base.',
+              'PUE from B3, electricity from A3 × A4, rent from C1 and drought from B1. Turn it off to see the base engine.',
+            )
+          : t('Motor base: fórmulas y últimos datos publicados.', 'Base engine: formulas and latest published data.')}
+      </p>
+      {precio && (
+        <>
+          <span className="etiqueta-mini">{t('Escenarios de precio (A3)', 'Price scenarios (A3)')}</span>
+          <div className="fila-botones">
+            {(
+              [
+                ['bajo', t('Bajo', 'Low'), precio.bajo],
+                ['medio', t('Medio', 'Central'), precio.medio],
+                ['alto', t('Alto', 'High'), precio.alto],
+              ] as const
+            ).map(([k, nombre, f]) => (
+              <button
+                key={k}
+                className={cerca(escenario.factor_precio_luz, f) ? 'activo' : ''}
+                title={`× ${fmt.n(f, 2)}`}
+                onClick={() => setEscenario({ ...escenario, factor_precio_luz: f })}
+              >
+                {nombre}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+      {clima && (
+        <>
+          <span className="etiqueta-mini">{t('Clima (B3)', 'Climate (B3)')}</span>
+          <div className="fila-botones">
+            {(
+              [
+                ['hoy', t('Hoy', 'Today'), 0],
+                ['vida', '2026–2040', clima.vida_util],
+                ['2050', '2050', clima.anio_2050],
+              ] as const
+            ).map(([k, nombre, c]) => (
+              <button
+                key={k}
+                className={cerca(escenario.incremento_temp_c, c) ? 'activo' : ''}
+                title={`+${fmt.n(c, 2)} °C`}
+                onClick={() => setEscenario({ ...escenario, incremento_temp_c: c })}
+              >
+                {nombre}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
       <Deslizador
         etiqueta={t('Precio de la luz', 'Electricity price')}
         valor={escenario.factor_precio_luz}
@@ -304,7 +373,7 @@ export function PanelEscenario() {
         valor={escenario.incremento_temp_c}
         min={0}
         max={4}
-        paso={0.5}
+        paso={0.1}
         formato={(x) => `+${fmt.n(x, 1)} °C`}
         ayuda={t(
           'Cada °C quita ~12 días de free cooling y añade ~4 días por encima de 35 °C',

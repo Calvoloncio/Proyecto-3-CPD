@@ -43,6 +43,7 @@ class FiltrosEntrada(BaseModel):
 class EscenarioEntrada(BaseModel):
     factor_precio_luz: float = Field(1.0, gt=0, le=5)
     incremento_temp_c: float = Field(0.0, ge=-3, le=6)
+    usar_modelos: bool = True  # modelos del grupo (B3, A3×A4, C1, B1) en el motor
 
 
 class PeticionBase(BaseModel):

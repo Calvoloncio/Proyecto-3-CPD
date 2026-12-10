@@ -27,7 +27,7 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
-from proyecto_3_cpd.core import datos
+from proyecto_3_cpd.core import datos, modelos_grupo
 from proyecto_3_cpd.core.tipos_cpd import PerfilCPD, Refrigeracion
 
 HORAS_ANIO = 8760
@@ -104,6 +104,8 @@ class ResultadoCostes:
     retorno_anios: pd.Series
     van_eur: pd.Series
     precio_kwh: float
+    fuente_pue: str = "fórmula"
+    fuente_precio: str = "Eurostat"
 
 
 def calcular(
@@ -111,24 +113,48 @@ def calcular(
     muni: pd.DataFrame,
     factor_precio_luz: float = 1.0,
     incremento_temp_c: float = 0.0,
+    usar_modelos: bool = False,
 ) -> ResultadoCostes:
     """Costes de instalar el CPD en cada municipio de `muni`.
 
     factor_precio_luz: escenario de precio de la electricidad (1,2 = +20 %).
-    incremento_temp_c: escenario climático; cada ºC más quita ~12 días de
-        refrigeración libre y añade ~4 días por encima de 35 ºC.
+    incremento_temp_c: escenario climático; cada °C más quita ~12 días de
+        refrigeración libre y añade ~4 días por encima de 35 °C.
+    usar_modelos: PUE de B3 y precio de A3 × A4 (ver core/modelos_grupo.py) donde
+        estén entregados; si no, las fórmulas de arriba.
     """
     dias_libres = (muni["dias_media_bajo_18c_normal"] - 12 * incremento_temp_c).clip(
         0, 365
     )
     dias_calor = (muni["dias_max_35c_normal"] + 4 * incremento_temp_c).clip(0, 365)
     pue_s = pue(dias_libres, dias_calor, perfil.refrigeracion, perfil.tier)
+    fuente_pue = "fórmula"
+    if usar_modelos:
+        b3 = modelos_grupo.pue_b3(perfil, muni)
+        if b3 is not None:
+            # El escenario de temperatura suma lo mismo que con la fórmula
+            pue_hoy = pue(
+                muni["dias_media_bajo_18c_normal"],
+                muni["dias_max_35c_normal"],
+                perfil.refrigeracion,
+                perfil.tier,
+            )
+            pue_b3 = b3 + PUE_EXTRA_TIER.get(perfil.tier, 0.03) + (pue_s - pue_hoy)
+            pue_s = pue_b3.fillna(pue_s)
+            fuente_pue = "B3"
 
     energia = energia_anual_mwh(perfil, pue_s)
     potencia_red = perfil.potencia_ti_mw * pue_s
 
-    # Precio de la luz: banda de Eurostat según el consumo medio (es nacional).
-    precio = precio_electricidad_eur_kwh(float(energia.median())) * factor_precio_luz
+    # Precio de la luz: es nacional y depende de la banda de consumo anual. Base:
+    # último dato de Eurostat. Con modelos: precio industrial 2026-2045 de A3 × A4.
+    consumo = float(energia.median())
+    precio_base = precio_electricidad_eur_kwh(consumo)
+    precio_modelo = modelos_grupo.precio_luz_eur_kwh(consumo) if usar_modelos else None
+    fuente_precio = "Eurostat" if precio_modelo is None else "A3 × A4"
+    precio = (
+        precio_base if precio_modelo is None else precio_modelo
+    ) * factor_precio_luz
     coste_luz = energia * 1000 * precio
 
     energia_ti_kwh = perfil.potencia_ti_mw * HORAS_ANIO * perfil.ocupacion * 1000
@@ -185,6 +211,8 @@ def calcular(
         retorno_anios=retorno,
         van_eur=van,
         precio_kwh=precio,
+        fuente_pue=fuente_pue,
+        fuente_precio=fuente_precio,
     )
 
 
