@@ -15,7 +15,7 @@ Proyecto 3 del Máster en IA y Big Data (Stucom) · Grupo 2: Marvin Esteban, Luk
 |---|---|---|
 | **ETL** | `etl/` | Descarga las fuentes (Bronce), las limpia (Plata) y construye las tablas finales (Oro), con validaciones en cada capa. |
 | **Motor de viabilidad** | `proyecto_3_cpd/core/` | Puntuación por percentiles en 8 dimensiones con pesos según el tipo de CPD, modelo de costes (PUE, CAPEX, OPEX, VAN, TIR, retorno) y recomendador con filtros. |
-| **Modelos** | `proyecto_3_cpd/modelos/`, `notebooks/` | A1: demanda eléctrica por comunidad hasta 2035. A3: escenarios de precio de la luz hasta 2045. A4: precio industrial real por banda de consumo. B3: PUE futuro por municipio. C1: alquiler de los municipios sin dato. Formato de entrega común en [`docs/modelos_contrato.md`](docs/modelos_contrato.md). |
+| **Modelos** | `proyecto_3_cpd/modelos/`, `docs/` | A1: demanda eléctrica por comunidad hasta 2035. A3: escenarios de precio de la luz hasta 2045. A4: precio industrial real por banda de consumo. B1: sequía y embalses por cuenca. B3: PUE futuro por municipio. C1: alquiler de los municipios sin dato. D6: VAN por Montecarlo. E1: parecido con los sitios que ya tienen CPD. Formato de entrega común en [`docs/modelos_contrato.md`](docs/modelos_contrato.md). |
 | **API** | `proyecto_3_cpd/api/` | FastAPI: evaluación, ficha de un municipio, comparador, mapa, capas, movilidad, series y catálogo de datos. |
 | **Web** | `frontend/` | React + MapLibre + deck.gl: explorador con mapa, simulador, previsiones, fórmulas y página de datos y modelos. |
 
@@ -94,12 +94,18 @@ uv run python -m proyecto_3_cpd.modelos.entrenar         # todos (~2 min)
 uv run python -m proyecto_3_cpd.modelos.entrenar A1      # solo uno
 ```
 
-Si no están entrenados, la web sigue funcionando: la demanda se calcula al vuelo con un ETS y la tarjeta de escenarios de precio no aparece. El análisis de cada modelo está en `notebooks/` (por ejemplo, `A1_demanda.ipynb`).
+Si no están entrenados, la web sigue funcionando: la demanda se calcula al vuelo con un ETS y la tarjeta de escenarios de precio no aparece. B1, B3 y E1 se entrenan con su propio comando y tienen su documentación en `docs/` (por ejemplo, `python -m proyecto_3_cpd.modelos.b1_sequia`).
 
 | Modelo | Qué predice | Validación |
 |---|---|---|
 | **A1** | Demanda eléctrica mensual por comunidad hasta 2035: ingenuo, ETS, SARIMA, SARIMAX con grados-día y GBM | Origen móvil: se elige con 2022-2024 y se evalúa en 2025 |
 | **A3** | Precio spot medio anual hasta 2045 en tres escenarios (P10/P50/P90), con 10.000 trayectorias simuladas | Origen móvil 2019-2025 a 1 y 2 años, y cobertura del intervalo |
+| **A4** | Precio industrial sin IVA por banda de consumo, a partir del spot de A3 | 60/20/20 temporal por semestres |
+| **B1** | Reservas de embalses por cuenca, SPI-12 y estrés hídrico de Aqueduct | 60/20/20 temporal |
+| **B3** | Temperatura 2026-2040 y PUE de cada municipio | 60/20/20 temporal (1990-2025) |
+| **C1** | Alquiler €/m² de los municipios sin dato del Mitma | 60/20/20 por provincias |
+| **D6** | VAN P10/P50/P90 y probabilidad de VAN positivo (10.000 simulaciones) | Simulación de riesgo, sin test |
+| **E1** | Probabilidad de parecerse a los municipios que ya tienen CPD (PU learning) | 60/20/20 por provincias |
 
 ## Arrancar la web
 
@@ -187,7 +193,6 @@ proyecto_3_cpd/
 frontend/src/
   paginas/           Explorador, Simulador, Previsiones, Fórmulas, Datos y modelos
   componentes/       Mapa, controles, resultados y colores
-notebooks/           análisis de cada modelo (A1_demanda, A3_precio...)
 tests/               tests del motor y de la API
 ```
 
@@ -195,14 +200,16 @@ tests/               tests del motor y de la API
 
 Lo que falta para cumplir el enunciado (entregables: memoria, prototipo, vídeo y manuales).
 
-**Modelos**
-- E1: CPD existentes con aprendizaje positivo-sin etiquetar (Random Forest + SHAP). En curso.
-- B1: riesgo de sequía.
-- D6: Montecarlo del VAN.
+**Modelos** (los 8 principales están entregados: A1, A3, A4, B1, B3, C1, D6 y E1)
 - Conectar todos los modelos al motor de una vez (`proyecto_3_cpd/core/`): PUE de B3, precio
-  de A4, alquiler de C1 y escenarios del simulador desde A3 y B3 (hoy son valores manuales).
-- Pasar C1 a `python -m proyecto_3_cpd.modelos.entrenar` y recuperar su notebook.
-- Revisión detallada de C1, B3 y E1 en la página «Modelos y datos».
+  de A4, alquiler de C1, sequía de B1, VAN con riesgo de D6, contraste de E1 y escenarios del
+  simulador desde A3 y B3 (hoy son valores manuales).
+- Recuperar los notebooks borrados de `main` en `e2d7950` (A1, A3, D6) y el de C1, sin salidas
+  y pasando ruff.
+- D6 usa aproximaciones para el factor industrial y el PUE: cambiarlas por las entregas de A4
+  y B3, y entrenarlo después de ellos.
+- Un solo `python -m proyecto_3_cpd.modelos.entrenar` para todos: añadir B1, B3, C1 y E1.
+- Revisión detallada de B1, B3, C1, D6 y E1 en la página «Modelos y datos».
 
 **Datos**
 - Data warehouse en DuckDB con esquema en estrella (hechos por municipio y por fecha;
