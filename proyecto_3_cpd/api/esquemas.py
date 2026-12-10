@@ -38,6 +38,7 @@ class FiltrosEntrada(BaseModel):
     ftth_min_pct: float | None = Field(None, ge=0, le=100)
     latencia_max_ms: float | None = Field(None, gt=0, le=100)
     poblacion_min: float | None = Field(None, ge=0)
+    nota_min: float | None = Field(None, ge=0, le=100)
 
 
 class EscenarioEntrada(BaseModel):

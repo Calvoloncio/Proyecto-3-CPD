@@ -156,6 +156,20 @@ def test_filtro_de_latencia() -> None:
 
 
 @necesita_datos
+def test_filtro_de_nota_minima() -> None:
+    from proyecto_3_cpd.core import recomendador
+
+    res = recomendador.evaluar(
+        PERFILES["hyperscale"],
+        recomendador.Filtros(exigir_capacidad_red=False, nota_min=60),
+    )
+    cumplen = res[res["cumple_todo"]]
+    assert 0 < len(cumplen) < len(res)
+    assert (cumplen["puntuacion"] >= 60).all()
+    assert (res.loc[~res["cumple_todo"], "puntuacion"] < 60).all()
+
+
+@necesita_datos
 def test_ficha_municipio() -> None:
     from proyecto_3_cpd.core import recomendador
 

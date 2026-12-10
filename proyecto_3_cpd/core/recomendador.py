@@ -47,6 +47,7 @@ class Filtros:
     ftth_min_pct: float | None = None  # % fibra mínimo
     latencia_max_ms: float | None = None  # RTT máximo al IXP más cercano
     poblacion_min: float | None = None
+    nota_min: float | None = None  # puntuación mínima (0-100)
 
 
 @dataclass
@@ -59,7 +60,7 @@ class Escenario:
 
 
 def _condiciones(
-    f: Filtros, m: pd.DataFrame, c: costes.ResultadoCostes
+    f: Filtros, m: pd.DataFrame, c: costes.ResultadoCostes, nota: pd.Series
 ) -> dict[str, tuple[pd.Series, pd.Series, float]]:
     """Para cada filtro activo: (valor, cumple, límite)."""
     conds: dict[str, tuple[pd.Series, pd.Series, float]] = {}
@@ -85,6 +86,7 @@ def _condiciones(
     mayor("fibra", m["pct_ftth"], f.ftth_min_pct)
     menor("latencia", latencia_ixp_ms(m["dist_ixp_km"]), f.latencia_max_ms)
     mayor("poblacion", m["poblacion"], f.poblacion_min)
+    mayor("nota", nota, f.nota_min)
     return conds
 
 
@@ -113,7 +115,7 @@ def evaluar(
     dims = puntuacion.dimensiones(pct, cobertura)
     nota = puntuacion.total(dims, perfil)
 
-    conds = _condiciones(filtros, m, c)
+    conds = _condiciones(filtros, m, c, nota)
     cumple = pd.DataFrame({k: v[1] for k, v in conds.items()}, index=m.index).fillna(
         False
     )

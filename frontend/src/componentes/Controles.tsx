@@ -271,6 +271,7 @@ export function PanelFiltros() {
         <input type="checkbox" checked={filtros.exigir_capacidad_red} onChange={(e) => f('exigir_capacidad_red', e.target.checked)} />
         <span>{t('Exigir capacidad libre en la red eléctrica (≤50 km)', 'Require free grid capacity (≤50 km)')}</span>
       </label>
+      <CampoNumero etiqueta={t('Nota mínima', 'Minimum score')} valor={filtros.nota_min} sufijo="/ 100" onChange={(v) => f('nota_min', v)} />
       <CampoNumero etiqueta={t('Presupuesto máximo', 'Maximum budget')} valor={filtros.presupuesto_max_eur} escala={1e6} sufijo="M€" onChange={(v) => f('presupuesto_max_eur', v)} />
       <CampoNumero etiqueta={t('Gasto mensual máximo', 'Maximum monthly cost')} valor={filtros.gasto_mensual_max_eur} escala={1e3} sufijo={t('k€/mes', 'k€/month')} onChange={(v) => f('gasto_mensual_max_eur', v)} />
       <CampoNumero etiqueta={t('Retorno máximo', 'Maximum payback')} valor={filtros.retorno_max_anios} sufijo={t('años', 'years')} onChange={(v) => f('retorno_max_anios', v)} />

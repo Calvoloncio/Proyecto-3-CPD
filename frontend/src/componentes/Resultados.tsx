@@ -82,6 +82,7 @@ const NOMBRE_FILTRO: Record<string, [string, string]> = {
   fibra: ['Fibra', 'Fibre'],
   latencia: ['Latencia', 'Latency'],
   poblacion: ['Población', 'Population'],
+  nota: ['Nota mínima', 'Minimum score'],
 }
 
 export function Ranking() {

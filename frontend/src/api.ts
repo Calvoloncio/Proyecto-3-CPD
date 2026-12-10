@@ -87,6 +87,7 @@ export interface Filtros {
   ftth_min_pct?: number | null
   latencia_max_ms?: number | null
   poblacion_min?: number | null
+  nota_min?: number | null // puntuación mínima 0-100
 }
 
 export interface Escenario {

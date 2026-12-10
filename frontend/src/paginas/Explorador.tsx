@@ -28,6 +28,7 @@ export default function Explorador() {
     filtros.ftth_min_pct,
     filtros.latencia_max_ms,
     filtros.poblacion_min,
+    filtros.nota_min,
   ].filter((v) => v != null).length + (filtros.ccaa.length || filtros.provincias.length ? 1 : 0)
 
   // Al elegir un municipio (en el mapa o el buscador) se vuelve a abrir su ficha
