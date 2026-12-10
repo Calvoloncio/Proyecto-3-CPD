@@ -1,9 +1,9 @@
-// Revisión detallada de los modelos del plan ya entrenados (A1, A3): métricas,
+// Revisión detallada de los modelos del plan ya entrenados (A1, A3, A4): métricas,
 // comparación con la línea base, resultados por comunidad y backtest.
 import { useMemo, useState } from 'react'
 import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { fmt } from '../api'
-import type { MapeReconciliacion, ReconciliacionA1, ResultadoA1, ResultadoA3, ResultadosModelos } from '../api'
+import type { MapeReconciliacion, ReconciliacionA1, ResultadoA1, ResultadoA3, ResultadoA4, ResultadosModelos } from '../api'
 import { useIdioma, useTraducciones } from '../idioma'
 
 const TT = { background: '#0f172a', border: '1px solid #1e293b', borderRadius: 8 }
@@ -434,10 +434,170 @@ function RevisionA3({ r }: { r: ResultadoA3 }) {
   )
 }
 
+// Nombres de los modelos de A4 tal como los guarda metricas.json, en inglés
+const MODELOS_A4_EN: Record<string, string> = {
+  'Base: repetir el último precio': 'Baseline: repeat the last price',
+  'Base: factor fijo precio/spot (el último)': 'Baseline: fixed price/spot factor (the last one)',
+  'Regresión: a + b · spot': 'Regression: a + b · spot',
+  'Regresión: a + b1 · spot + b2 · spot del semestre anterior': 'Regression: a + b1 · spot + b2 · previous-half spot',
+}
+
+// Tipo de CPD que suele caer en cada banda de consumo anual (orientativo)
+const TIPO_BANDA: Record<string, [string, string]> = {
+  '2-20 GWh/año': ['Edge', 'Edge'],
+  '20-70 GWh/año': ['Empresa', 'Enterprise'],
+  '70-150 GWh/año': ['Colocation', 'Colocation'],
+  '≥150 GWh/año': ['Hyperscale, campus IA', 'Hyperscale, AI campus'],
+}
+
+function RevisionA4({ r }: { r: ResultadoA4 }) {
+  const { t, idioma } = useIdioma()
+  const nombre = (n: string) => (idioma === 'en' ? (MODELOS_A4_EN[n] ?? n) : n)
+  const banda = (b: string) => (idioma === 'en' ? b.replace('/año', '/year') : b)
+  const mejorBase = Math.min(...Object.values(r.linea_base.test).map((m) => m.mae))
+  const mejora = (1 - r.modelo.test.mae / mejorBase) * 100
+  const fr = r.factor_referencia
+  const spot = fr.spot_a3_media_2026_2045
+
+  return (
+    <section className="tarjeta revision">
+      <div>
+        <h2>A4 · {t('Precio industrial real de la electricidad', 'Real industrial electricity price')}</h2>
+        <p className="ayuda">
+          {nombre(r.modelo.nombre)} · {t('Entrenado el', 'Trained on')} {r.fecha_entrenamiento.slice(0, 10)} · {t('semilla', 'seed')} {r.semilla} ·
+          proyecto_3_cpd/modelos/a4_precio_industrial.py
+        </p>
+      </div>
+
+      <div className="kpis kpis-grandes">
+        <div>
+          <span>{t('Error del modelo en test (MAE)', 'Model test error (MAE)')}</span>
+          <b className="bien">{fmt.n(r.modelo.test.mae, 1)} €/MWh</b>
+          <small>MAPE {fmt.pct(r.modelo.test.mape_pct, 1)}</small>
+        </div>
+        <div>
+          <span>{t('Mejor línea base', 'Best baseline')}</span>
+          <b>{fmt.n(mejorBase, 1)} €/MWh</b>
+          <small>{fmt.n(mejora, 0)} % {t('menos error', 'less error')}</small>
+        </div>
+        <div>
+          <span>{t('Factor CPD grande (central)', 'Large data centre factor (central)')}</span>
+          <b>×{fmt.n(fr.factor_p50, 2)}</b>
+          <small>
+            {banda(fr.banda)} · {t('bajo', 'low')} ×{fmt.n(fr.factor_p10, 2)} · {t('alto', 'high')} ×{fmt.n(fr.factor_p90, 2)}
+          </small>
+        </div>
+        <div>
+          <span>{t('Spot de A3, media 2026–2045', 'A3 spot, 2026–2045 mean')}</span>
+          <b>{fmt.n(spot.p50, 1)} €/MWh</b>
+          <small>P10 {fmt.n(spot.p10, 1)} · P90 {fmt.n(spot.p90, 1)}</small>
+        </div>
+      </div>
+
+      <h3 className="subtitulo">{t('Cómo se valida', 'How it is validated')}</h3>
+      <p className="ayuda">
+        {t(
+          `60/20/20 temporal por semestres: se ajusta con ${r.tramos.train}, se elige el modelo con ${r.tramos.val} y el test (${r.tramos.test}) se mira una sola vez, reajustando con entrenamiento + validación. ${r.n.bandas} bandas de consumo; error en €/MWh.`,
+          `Time-ordered 60/20/20 by half-years: fit on ${r.tramos.train}, choose the model on ${r.tramos.val}, and look at the test (${r.tramos.test}) once, refitting on train + validation. ${r.n.bandas} consumption bands; error in €/MWh.`,
+        )}
+      </p>
+      <div className="tabla-scroll">
+        <table className="tabla">
+          <thead>
+            <tr>
+              <th>{t('Modelo', 'Model')}</th>
+              <th>{t('MAE validación', 'Validation MAE')}</th>
+              <th>{t('MAE test', 'Test MAE')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {Object.entries(r.comparacion).map(([n, m]) => (
+              <tr key={n} className={n === r.modelo.nombre ? 'activo' : ''}>
+                <td className={n.startsWith('Base') ? 'tenue' : ''}>
+                  {nombre(n)}
+                  {n === r.modelo.nombre && ` · ${t('elegido', 'chosen')}`}
+                </td>
+                <td>{fmt.n(m.val_mae, 1)}</td>
+                <td>{fmt.n(m.test_mae, 1)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <h3 className="subtitulo">{t('Precio que paga cada banda, 2026–2045', 'Price paid by each band, 2026–2045')}</h3>
+      <p className="ayuda">
+        {t(
+          'Precio sin IVA = a + (b1 + b2) · spot, con el spot medio 2026–2045 de cada escenario de A3. «a» es la parte que no depende del mercado: peajes y cargos.',
+          'Price excl. VAT = a + (b1 + b2) · spot, with the 2026–2045 mean spot of each A3 scenario. "a" is the part that does not depend on the market: network charges and levies.',
+        )}
+      </p>
+      <div className="tabla-scroll">
+        <table className="tabla">
+          <thead>
+            <tr>
+              <th>{t('Banda de consumo', 'Consumption band')}</th>
+              <th>{t('Tipo de CPD', 'Data centre type')}</th>
+              <th>a (€/MWh)</th>
+              <th>b1 + b2</th>
+              <th>{t('Precio central', 'Central price')}</th>
+              <th>{t('Factor bajo / central / alto', 'Factor low / central / high')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {Object.entries(r.por_banda).map(([b, v]) => (
+              <tr key={b} className={b === fr.banda ? 'activo' : ''}>
+                <td>{banda(b)}</td>
+                <td className="tenue">{TIPO_BANDA[b]?.[idioma === 'en' ? 1 : 0] ?? '—'}</td>
+                <td>{fmt.n(v.a_eur_mwh, 1)}</td>
+                <td>{fmt.n(v.b_spot + (v.b_spot_ant ?? 0), 2)}</td>
+                <td>{fmt.n(v.precio_eur_mwh_p50, 1)} €/MWh</td>
+                <td>
+                  ×{fmt.n(v.factor_p10, 2)} / <b>×{fmt.n(v.factor_p50, 2)}</b> / ×{fmt.n(v.factor_p90, 2)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <h3 className="subtitulo">{t('Qué tener en cuenta', 'Caveats')}</h3>
+      <ul className="lista-revision">
+        <li>
+          {t(
+            'El factor no es fijo: la parte fija pesa más con el spot barato. Por eso el escenario alto tiene el factor más bajo, aunque el precio sea más alto.',
+            'The factor is not fixed: the fixed part weighs more when the spot is cheap. That is why the high scenario has the lowest factor even though its price is higher.',
+          )}
+        </li>
+        <li>
+          {t(
+            'El precio no depende del municipio sino de la banda de consumo. La tabla final lleva el factor de la banda ≥150 GWh; el motor usará el de cada tipo de CPD.',
+            'The price depends on the consumption band, not the municipality. The final table holds the ≥150 GWh factor; the engine will use the one for each data centre type.',
+          )}
+        </li>
+        <li>
+          {t(
+            `Pocos datos: ${r.n.periodos}, y el test son ${r.n.test} semestres por banda. La validación cae en la crisis del gas, por eso su error es mucho mayor.`,
+            `Little data: ${r.n.periodos}, and the test is ${r.n.test} half-years per band. Validation falls in the gas crisis, which is why its error is much larger.`,
+          )}
+        </li>
+        <li>
+          {t(
+            'Supone que peajes, cargos e impuestos siguen como en 2015–2025. El impuesto eléctrico se rebajó varias veces entre 2021 y 2024. El tipo de CPD de cada banda es orientativo.',
+            'It assumes network charges, levies and taxes stay as in 2015–2025. The electricity tax was cut several times between 2021 and 2024. The data centre type per band is indicative.',
+          )}
+        </li>
+      </ul>
+    </section>
+  )
+}
+
 export default function RevisionModelos({ r }: { r: ResultadosModelos | null }) {
   const { t } = useIdioma()
+  const [elegido, setElegido] = useState<'A1' | 'A3' | 'A4' | null>(null)
   if (r === null) return <div className="esqueleto" style={{ height: 300 }} />
-  if (!r.A1 && !r.A3)
+  const disponibles = (['A1', 'A3', 'A4'] as const).filter((id) => r[id])
+  if (disponibles.length === 0)
     return (
       <section className="tarjeta">
         <p className="ayuda">
@@ -448,10 +608,24 @@ export default function RevisionModelos({ r }: { r: ResultadosModelos | null }) 
         </p>
       </section>
     )
+  const id = elegido && disponibles.includes(elegido) ? elegido : disponibles[0]
+  const titulo = {
+    A1: t('A1 · Demanda eléctrica', 'A1 · Electricity demand'),
+    A3: t('A3 · Escenarios de precio', 'A3 · Price scenarios'),
+    A4: t('A4 · Precio industrial', 'A4 · Industrial price'),
+  }
   return (
     <>
-      {r.A1 && <RevisionA1 r={r.A1} />}
-      {r.A3 && <RevisionA3 r={r.A3} />}
+      <div className="pestanas" role="tablist">
+        {disponibles.map((m) => (
+          <button key={m} role="tab" aria-selected={m === id} className={m === id ? 'activo' : ''} onClick={() => setElegido(m)}>
+            {titulo[m]}
+          </button>
+        ))}
+      </div>
+      {id === 'A1' && r.A1 && <RevisionA1 r={r.A1} />}
+      {id === 'A3' && r.A3 && <RevisionA3 r={r.A3} />}
+      {id === 'A4' && r.A4 && <RevisionA4 r={r.A4} />}
     </>
   )
 }

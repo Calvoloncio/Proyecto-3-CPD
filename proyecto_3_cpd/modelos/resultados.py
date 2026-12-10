@@ -55,4 +55,7 @@ def resultados() -> dict[str, Any]:
     a3 = _metricas("A3")
     if a3 is not None:
         out["A3"] = {**a3, "cortes": _a3_cortes()}
+    a4 = _metricas("A4")
+    if a4 is not None:
+        out["A4"] = a4
     return out
