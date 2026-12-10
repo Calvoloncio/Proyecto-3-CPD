@@ -13,6 +13,13 @@ from proyecto_3_cpd.core.tipos_cpd import PERFILES, obtener_perfil
 
 MADRID = "28079"
 
+# La capa Oro (municipios.parquet) no está en el repo: sin ella estos tests se saltan,
+# igual que los de test_core.py (en GitHub Actions solo están las entregas de modelos)
+pytestmark = pytest.mark.skipif(
+    not (datos.GOLD_DIR / "municipios.parquet").exists(),
+    reason="falta data/gold/municipios.parquet (ejecuta la ETL)",
+)
+
 
 @pytest.fixture(autouse=True)
 def _cache_limpia() -> Iterator[None]:

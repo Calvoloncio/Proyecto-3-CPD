@@ -23,6 +23,10 @@ hay_entregas = (
 necesita_entregas = pytest.mark.skipif(
     not hay_entregas, reason="faltan las entregas C1 y A3"
 )
+necesita_oro = pytest.mark.skipif(
+    not (datos.GOLD_DIR / "municipios.parquet").exists(),
+    reason="falta data/gold/municipios.parquet (ejecuta la ETL)",
+)
 hay_historico_precio = (
     datos.SILVER_DIR / "03_energia" / "precio_spot_mensual.parquet"
 ).exists()
@@ -122,6 +126,7 @@ def test_motor_da_los_escenarios_de_los_modelos() -> None:
     assert "B3" in d["disponibles"] and d["precio"]["medio"] == 1.0
 
 
+@necesita_oro
 def test_ficha_lleva_el_bloque_de_modelos() -> None:
     from fastapi.testclient import TestClient
 
