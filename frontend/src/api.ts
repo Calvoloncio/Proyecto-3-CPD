@@ -85,6 +85,7 @@ export interface Filtros {
   alquiler_max_eur?: number | null
   estres_hidrico_max?: number | null
   ftth_min_pct?: number | null
+  latencia_max_ms?: number | null
   poblacion_min?: number | null
 }
 

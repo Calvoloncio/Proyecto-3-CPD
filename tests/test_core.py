@@ -131,6 +131,30 @@ def test_sin_ninguno_que_cumpla_muestra_el_mas_cercano() -> None:
     assert primero["n_cumplidos"] == res["n_cumplidos"].max()
 
 
+def test_latencia_ixp() -> None:
+    import pandas as pd
+
+    from proyecto_3_cpd.core import recomendador
+
+    # 100 km en línea recta = 150 km de fibra = 0,75 ms por sentido
+    lat = recomendador.latencia_ixp_ms(pd.Series([0.0, 100.0]))
+    assert lat.tolist() == [0.0, 1.5]
+
+
+@necesita_datos
+def test_filtro_de_latencia() -> None:
+    from proyecto_3_cpd.core import recomendador
+
+    res = recomendador.evaluar(
+        PERFILES["edge"], recomendador.Filtros(latencia_max_ms=1.0)
+    )
+    cumplen = res[res["cumple_latencia"]]
+    assert len(cumplen) > 0
+    assert (cumplen["latencia_ixp_ms"] <= 1.0).all()
+    # los que cumplen todo van primero
+    assert res["cumple_latencia"].iloc[0]
+
+
 @necesita_datos
 def test_ficha_municipio() -> None:
     from proyecto_3_cpd.core import recomendador
