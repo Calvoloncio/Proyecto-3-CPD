@@ -2,6 +2,14 @@
 
 Combina incertidumbre de precio, PUE, alquiler, ocupación y CAPEX.
 No sustituye el modelo de costes base: estima su distribución por municipio.
+
+Entradas de otros modelos del grupo (si faltan, se usa un valor por defecto):
+- A3: precio mayorista (spot) P10/P50/P90 de 2026-2045.
+- A4: factor precio industrial / spot de la banda de consumo de un CPD grande.
+- B3: PUE con el clima de la vida útil (aire o evaporativa según la refrigeración).
+- C1: alquiler por municipio y su error típico.
+
+    python -m proyecto_3_cpd.modelos.d6_montecarlo
 """
 
 from __future__ import annotations
@@ -14,27 +22,40 @@ import numpy as _np
 import pandas as pd
 
 from proyecto_3_cpd.core import costes, datos
-from proyecto_3_cpd.core.tipos_cpd import PERFILES, PerfilCPD
+from proyecto_3_cpd.core.tipos_cpd import PERFILES, PerfilCPD, Refrigeracion
 from proyecto_3_cpd.modelos.entrega import guardar_entrega
 
 ID = "D6"
 N_SIMULACIONES = 10_000
 SEMILLA = 42
 M2_POR_PERSONA_ALQUILER = 25.0
+Z90 = 1.2816  # cuantil 0,90 de la normal estándar
+# Valores por defecto si falta una entrega
+SPOT_DEFECTO = (57.49, 71.83, 91.18)  # €/MWh, A3 2026-2045
+FACTOR_DEFECTO = (1.306, 1.258, 1.217)  # A4, banda >= 150 GWh/año
+# Columna de B3 según la refrigeración (la inmersión no la cubre B3)
+COLUMNA_PUE_B3 = {
+    Refrigeracion.AIRE: "pue_estimado",
+    Refrigeracion.EVAPORATIVA: "pue_evap_estimado",
+    Refrigeracion.ADIABATICA: "pue_evap_estimado",
+}
 
 
 def carpeta() -> Path:
     return datos.GOLD_DIR / "modelos" / ID
 
 
-def _triangular(
+def _lognormal_percentiles(
     rng: _np.random.Generator, p10: float, p50: float, p90: float
 ) -> _np.ndarray:
-    """Muestra con P10/P50/P90 como límites y moda aproximada de P50."""
-    left = max(p10, 1e-9)
-    peak = max(p50, left)
-    right = max(p90, peak)
-    return rng.triangular(left, peak, right, N_SIMULACIONES)
+    """Muestra lognormal con mediana P50 y el 80 % central entre P10 y P90.
+
+    P10 y P90 son percentiles, no límites: el 20 % de las simulaciones cae fuera.
+    """
+    p10, p50, p90 = (max(v, 1e-9) for v in (p10, p50, p90))
+    sigma = max(float(_np.log(p90) - _np.log(p10)) / (2 * Z90), 0.0)
+    muestra: _np.ndarray = p50 * _np.exp(sigma * rng.standard_normal(N_SIMULACIONES))
+    return muestra
 
 
 def simular_van(
@@ -46,22 +67,27 @@ def simular_van(
     alquiler_eur_m2: float,
     alquiler_error_log_sd: float,
     rng: _np.random.Generator,
+    pue_b3: float | None = None,
 ) -> tuple[_np.ndarray, _np.ndarray]:
-    """Devuelve 10.000 VAN simulados para un municipio."""
-    dias_libres = float(muni["dias_media_bajo_18c_normal"])
-    dias_calor = float(muni["dias_max_35c_normal"])
-    pue_base = float(
-        costes.pue(
-            dias_libres,
-            dias_calor,
-            perfil.refrigeracion,
-            perfil.tier,
-        )
-    )
+    """Devuelve 10.000 VAN simulados para un municipio.
 
-    precio_mwh = _triangular(rng, precio_p10, precio_p50, precio_p90)
-    factor_industrial = rng.normal(1.0, 0.07, N_SIMULACIONES).clip(0.80, 1.20)
-    precio_kwh = precio_mwh * factor_industrial / 1000.0
+    ``precio_p*`` es el precio industrial (€/MWh, spot de A3 × factor de A4).
+    ``pue_b3`` es el PUE de B3 sin redundancia; si falta, se usa el del motor.
+    """
+    if pue_b3 is not None and _np.isfinite(pue_b3):
+        pue_base = pue_b3 + costes.PUE_EXTRA_TIER.get(perfil.tier, 0.03)
+    else:
+        pue_base = float(
+            costes.pue(
+                float(muni["dias_media_bajo_18c_normal"]),
+                float(muni["dias_max_35c_normal"]),
+                perfil.refrigeracion,
+                perfil.tier,
+            )
+        )
+
+    precio_mwh = _lognormal_percentiles(rng, precio_p10, precio_p50, precio_p90)
+    precio_kwh = precio_mwh / 1000.0
 
     pue_muestra: _np.ndarray = (
         pue_base * rng.lognormal(mean=0.0, sigma=0.05, size=N_SIMULACIONES)
@@ -120,6 +146,24 @@ def simular_van(
     return van, retorno
 
 
+def _entrega(id_modelo: str, fichero: str) -> pd.DataFrame | None:
+    ruta = datos.GOLD_DIR / "modelos" / id_modelo / fichero
+    if not ruta.exists():
+        return None
+    df = pd.read_parquet(ruta)
+    df["mun_code"] = df["mun_code"].astype(str)
+    return df.set_index("mun_code")
+
+
+def _columna(
+    df: pd.DataFrame | None, columna: str, codigos: pd.Series, defecto: float
+) -> _np.ndarray:
+    """Valor de una entrega por municipio, con ``defecto`` si falta."""
+    if df is None or columna not in df.columns:
+        return _np.full(len(codigos), defecto)
+    return df[columna].reindex(codigos).astype(float).fillna(defecto).to_numpy()
+
+
 def entrenar(verbose: bool = True) -> dict[str, Any]:
     """Ejecuta 10.000 simulaciones para cada municipio con perfil hyperscale."""
     perfil = PERFILES["hyperscale"]
@@ -127,68 +171,61 @@ def entrenar(verbose: bool = True) -> dict[str, Any]:
     muni = datos.municipios().reset_index(drop=True)
     codigos = muni["mun_code"].astype(str)
 
-    a3_ruta = datos.GOLD_DIR / "modelos" / "A3" / "por_municipio.parquet"
-    c1_ruta = datos.GOLD_DIR / "modelos" / "C1" / "predicciones.parquet"
+    a3 = _entrega("A3", "por_municipio.parquet")
+    a4 = _entrega("A4", "por_municipio.parquet")
+    b3 = _entrega("B3", "predicciones.parquet")
+    c1 = _entrega("C1", "predicciones.parquet")
+    usadas = [
+        m
+        for m, df in (("A3", a3), ("A4", a4), ("B3", b3), ("C1", c1))
+        if df is not None
+    ]
 
-    if a3_ruta.exists():
-        a3 = pd.read_parquet(a3_ruta).set_index("mun_code")
-    else:
-        a3 = pd.DataFrame(
-            {
-                "precio_luz_eur_mwh_p10": 57.49,
-                "precio_luz_eur_mwh_p50": 71.83,
-                "precio_luz_eur_mwh_p90": 91.18,
-            },
-            index=codigos,
+    # Precio industrial = spot (A3) × factor industrial (A4), escenario a escenario
+    precio = {
+        q: _columna(a3, f"precio_luz_eur_mwh_{q}", codigos, spot)
+        * _columna(a4, col, codigos, factor)
+        for q, spot, factor, col in zip(
+            ("p10", "p50", "p90"),
+            SPOT_DEFECTO,
+            FACTOR_DEFECTO,
+            (
+                "factor_precio_industrial_p10",
+                "factor_precio_industrial",
+                "factor_precio_industrial_p90",
+            ),
+            strict=True,
         )
-
-    if c1_ruta.exists():
-        c1 = pd.read_parquet(c1_ruta).set_index("mun_code")
-    else:
-        c1 = pd.DataFrame(
-            {
-                "alquiler_eur_m2": muni["alquiler_mensual_eur"].to_numpy(),
-                "alquiler_error_log_sd": 0.20,
-            },
-            index=codigos,
-        )
+    }
+    col_pue = COLUMNA_PUE_B3.get(perfil.refrigeracion)
+    pue_b3 = (
+        _columna(b3, col_pue, codigos, _np.nan)
+        if col_pue
+        else _np.full(len(codigos), _np.nan)
+    )
+    alquiler = _columna(c1, "alquiler_eur_m2", codigos, _np.nan)
+    alquiler = _np.where(
+        _np.isfinite(alquiler),
+        alquiler,
+        muni["alquiler_mensual_eur"].to_numpy(dtype=float),
+    )
+    alquiler_sd = _columna(c1, "alquiler_error_log_sd", codigos, 0.20)
+    alquiler_sd = _np.where(_np.isfinite(alquiler_sd), alquiler_sd, 0.0)
 
     filas: list[dict[str, float | str | bool]] = []
-    for _, row in muni.iterrows():
+    for i in range(len(muni)):
+        row = muni.iloc[i]
         code = str(row["mun_code"])
-        if code in a3.index:
-            p10 = float(
-                a3.loc[[code], "precio_luz_eur_mwh_p10"].to_numpy(dtype=float)[0]
-            )
-            p50 = float(
-                a3.loc[[code], "precio_luz_eur_mwh_p50"].to_numpy(dtype=float)[0]
-            )
-            p90 = float(
-                a3.loc[[code], "precio_luz_eur_mwh_p90"].to_numpy(dtype=float)[0]
-            )
-        else:
-            p10, p50, p90 = 57.49, 71.83, 91.18
-
-        if code in c1.index:
-            alquiler = float(c1.loc[[code], "alquiler_eur_m2"].to_numpy(dtype=float)[0])
-            sd = (
-                float(c1.loc[[code], "alquiler_error_log_sd"].to_numpy(dtype=float)[0])
-                if "alquiler_error_log_sd" in c1.columns
-                else 0.20
-            )
-        else:
-            alquiler = float(row["alquiler_mensual_eur"])
-            sd = 0.20
-
         van, retorno_muestra = simular_van(
             perfil,
             row,
-            p10,
-            p50,
-            p90,
-            alquiler,
-            sd,
+            float(precio["p10"][i]),
+            float(precio["p50"][i]),
+            float(precio["p90"][i]),
+            float(alquiler[i]),
+            float(alquiler_sd[i]),
             rng,
+            pue_b3=float(pue_b3[i]),
         )
         p10_v, p50_v, p90_v = _np.quantile(van, [0.10, 0.50, 0.90])
         positivos = van > 0
@@ -210,13 +247,25 @@ def entrenar(verbose: bool = True) -> dict[str, Any]:
         )
 
     por_municipio = pd.DataFrame(filas)
+    prob = por_municipio["prob_van_positivo"]
     metricas: dict[str, Any] = {
         "id": ID,
         "nombre": "Montecarlo del VAN",
         "objetivo": "Distribución del VAN y probabilidad de VAN positivo por municipio",
+        "filtro_web": ["inversión", "retorno"],
         "modelo": {
             "nombre": "Montecarlo de costes del perfil hyperscale",
             "n_simulaciones": N_SIMULACIONES,
+            "resultado": {
+                "prob_van_positivo_media": round(float(prob.mean()), 4),
+                "pct_municipios_prob_80": round(float((prob >= 0.8).mean() * 100), 2),
+                "van_p50_mediana_meur": round(
+                    float(por_municipio["van_p50"].median()) / 1e6, 1
+                ),
+                "anios_retorno_mediana": round(
+                    float(por_municipio["anios_retorno"].median()), 1
+                ),
+            },
         },
         "linea_base": {
             "nombre": "VAN determinista existente (mismos costes sin muestreo)",
@@ -225,27 +274,28 @@ def entrenar(verbose: bool = True) -> dict[str, Any]:
         "tipo_validacion": (
             "Backtest no aplicable; análisis de sensibilidad por percentiles"
         ),
+        "entregas_usadas": usadas,
         "variables": [
-            "precio de la luz A3",
-            "factor industrial A4 aproximado",
-            "PUE del perfil y clima",
+            "precio spot de A3 × factor industrial de A4",
+            "PUE de B3 (clima 2026-2040) + redundancia del tier",
             "alquiler C1",
             "ocupación",
             "CAPEX",
         ],
         "hipotesis": {
             "perfil": "hyperscale",
-            "desviacion_precio_industrial": 0.07,
+            "precio": "lognormal con mediana P50 y P10/P90 como percentiles",
             "desviacion_pue": 0.05,
             "desviacion_ocupacion": 0.08,
             "desviacion_log_capex": 0.12,
             "metros_cuadrados_por_persona_alquiler": M2_POR_PERSONA_ALQUILER,
         },
         "limites": [
-            "A4 aún no aporta factor entrenado: se usa ±7 % alrededor de 1.",
-            "B3 aún no aporta PUE futuro: se muestrea alrededor del PUE "
-            "climático base.",
-            "C1 se usa si existe; si no, se usa el alquiler municipal disponible.",
+            "Sin backtest: no hay VAN reales de CPD españoles con los que comparar.",
+            "Las incertidumbres de precio, PUE, ocupación y CAPEX se suponen "
+            "independientes.",
+            "El factor industrial de A4 supone peajes, cargos e impuestos como en "
+            "2015-2025.",
         ],
         "semilla": SEMILLA,
         "fecha_entrenamiento": date.today().isoformat(),
@@ -260,8 +310,10 @@ def entrenar(verbose: bool = True) -> dict[str, Any]:
     )
     if verbose:
         print(por_municipio.head().to_string(index=False))
-        print(
-            f"\nProbabilidad VAN positivo media: "
-            f"{por_municipio['prob_van_positivo'].mean():.1%}"
-        )
+        print(f"\nEntregas usadas: {', '.join(usadas) or 'ninguna'}")
+        print(f"Probabilidad VAN positivo media: {prob.mean():.1%}")
     return metricas
+
+
+if __name__ == "__main__":
+    entrenar()

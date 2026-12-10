@@ -104,7 +104,7 @@ Si no están entrenados, la web sigue funcionando: la demanda se calcula al vuel
 | **B1** | Reservas de embalses por cuenca, SPI-12 y estrés hídrico de Aqueduct | 60/20/20 temporal |
 | **B3** | Temperatura 2026-2040 y PUE de cada municipio | 60/20/20 temporal (1990-2025) |
 | **C1** | Alquiler €/m² de los municipios sin dato del Mitma | 60/20/20 por provincias |
-| **D6** | VAN P10/P50/P90 y probabilidad de VAN positivo (10.000 simulaciones) | Simulación de riesgo, sin test |
+| **D6** | VAN P10/P50/P90 y probabilidad de VAN positivo (10.000 simulaciones), con el spot de A3, el factor industrial de A4, el PUE de B3 y el alquiler de C1 | Simulación de riesgo, sin test |
 | **E1** | Probabilidad de parecerse a los municipios que ya tienen CPD (PU learning) | 60/20/20 por provincias |
 
 ## Arrancar la web
@@ -204,12 +204,10 @@ Lo que falta para cumplir el enunciado (entregables: memoria, prototipo, vídeo 
 - Conectar todos los modelos al motor de una vez (`proyecto_3_cpd/core/`): PUE de B3, precio
   de A4, alquiler de C1, sequía de B1, VAN con riesgo de D6, contraste de E1 y escenarios del
   simulador desde A3 y B3 (hoy son valores manuales).
-- Recuperar los notebooks borrados de `main` en `e2d7950` (A1, A3, D6) y el de C1, sin salidas
-  y pasando ruff.
-- D6 usa aproximaciones para el factor industrial y el PUE: cambiarlas por las entregas de A4
-  y B3, y entrenarlo después de ellos.
-- Un solo `python -m proyecto_3_cpd.modelos.entrenar` para todos: añadir B1, B3, C1 y E1.
-- Revisión detallada de B1, B3, C1, D6 y E1 en la página «Modelos y datos».
+- C1 solo se entrena desde su notebook: pasarlo a `proyecto_3_cpd/modelos/` para que
+  `python -m proyecto_3_cpd.modelos.entrenar` lo incluya (ya entrena A1, A3, A4, B1, B3, E1 y D6).
+- Revisión detallada de B1, B3, C1, D6 y E1 en la página «Modelos y datos» (hoy tienen su
+  tarjeta con métricas; A1, A3 y A4 tienen además la revisión completa).
 
 **Datos**
 - Data warehouse en DuckDB con esquema en estrella (hechos por municipio y por fecha;

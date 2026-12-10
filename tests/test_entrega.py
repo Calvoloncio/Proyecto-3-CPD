@@ -105,15 +105,43 @@ def test_metricas_ignora_nulos_y_calcula_mae() -> None:
 # --- Montecarlo D6 -------------------------------------------------------------
 
 
-def test_d6_triangular_respeta_el_intervalo_y_la_moda() -> None:
+def test_d6_muestra_respeta_los_percentiles() -> None:
     from proyecto_3_cpd.modelos import d6_montecarlo
 
     rng = np.random.default_rng(42)
-    muestra = d6_montecarlo._triangular(rng, 50.0, 70.0, 90.0)
+    muestra = d6_montecarlo._lognormal_percentiles(rng, 50.0, 70.0, 90.0)
     assert muestra.shape == (d6_montecarlo.N_SIMULACIONES,)
-    assert muestra.min() >= 50.0
-    assert muestra.max() <= 90.0
-    assert 60.0 < muestra.mean() < 80.0
+    p10, p50, p90 = np.quantile(muestra, [0.10, 0.50, 0.90])
+    # P10 y P90 son percentiles, no límites: ~20 % de la muestra queda fuera
+    assert abs(p50 - 70.0) < 1.5
+    assert p10 < 70.0 < p90
+    assert 0.15 < ((muestra < 50.0) | (muestra > 90.0)).mean() < 0.25
+
+
+def test_d6_usa_el_pue_de_b3_con_la_redundancia_del_tier() -> None:
+    from proyecto_3_cpd.core import costes
+    from proyecto_3_cpd.core.tipos_cpd import PERFILES
+    from proyecto_3_cpd.modelos import d6_montecarlo
+
+    perfil = PERFILES["hyperscale"]
+    muni = pd.Series(
+        {
+            "dias_media_bajo_18c_normal": 200.0,
+            "dias_max_35c_normal": 10.0,
+            "precio_suelo_eur_m2": 50.0,
+            "coste_agua_eur_m3": 2.0,
+        }
+    )
+    args = (perfil, muni, 80.0, 90.0, 100.0, 8.0, 0.0)
+    van_b3_bajo, _ = d6_montecarlo.simular_van(
+        *args, np.random.default_rng(1), pue_b3=1.10
+    )
+    van_b3_alto, _ = d6_montecarlo.simular_van(
+        *args, np.random.default_rng(1), pue_b3=1.40
+    )
+    # Mismas semillas: solo cambia el PUE, y más PUE es más gasto en luz
+    assert np.median(van_b3_bajo) > np.median(van_b3_alto)
+    assert costes.PUE_EXTRA_TIER[perfil.tier] > 0
 
 
 # --- Validación y entrega -------------------------------------------------------
